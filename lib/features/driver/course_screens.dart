@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../common/chat_screen.dart';
 import '../../common/city_map.dart';
+import '../../common/order_type_chip.dart';
 import '../../common/scanner_screen.dart';
 import '../../common/ticket_screen.dart';
 import '../../core/format.dart';
@@ -57,6 +58,26 @@ class CourseDetailScreen extends StatelessWidget {
     Navigator.pop(context);
   }
 
+  /// Livraison de matériel : pas de bouteille à scanner ni à peser, on remet la pièce au client.
+  Future<void> _handOverEquipment(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Matériel remis ?'),
+        content: Text('${course.type.what(course.format)} remis à ${course.clientName}. '
+            '${gnf(course.amount, withUnit: true)} · ${course.payment.label}.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Pas encore')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Oui, remis')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    await AppScope.read(context).deliverEquipment(course);
+    if (!context.mounted) return;
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     AppScope.of(context);
@@ -87,14 +108,19 @@ class CourseDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Row(children: [
-                Text('Créneau : ${c.slot}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
-                const Spacer(),
+                Expanded(
+                  child: Text('Créneau : ${c.slot}',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
+                ),
                 if (!done)
                   PopupMenuButton<String>(
                     onSelected: (_) => _fail(context),
                     itemBuilder: (_) => const [PopupMenuItem(value: 'fail', child: Text('Signaler un échec'))],
                   ),
               ]),
+              const SizedBox(height: 6),
+              Align(alignment: Alignment.centerLeft, child: OrderTypeChip(c.type)),
               const SizedBox(height: 8),
               Row(children: [
                 Avatar(c.clientName, size: 44),
@@ -145,7 +171,11 @@ class CourseDetailScreen extends StatelessWidget {
               BeCard(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 child: Column(children: [
-                  KeyValue('Bouteille', '${c.format.label} · échange'),
+                  KeyValue('Type', c.type.label),
+                  if (c.type.isGas)
+                    KeyValue('Bouteille', '${c.format.label} · échange')
+                  else
+                    KeyValue('Matériel à remplacer', c.type.what(c.format)),
                   if (c.bottleCode != null) KeyValue('Référence', c.bottleCode!),
                   KeyValue('Montant', gnf(c.amount, withUnit: true)),
                   KeyValue('Paiement', '${c.payment.label} à la livraison'),
@@ -161,10 +191,15 @@ class CourseDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: FilledButton(
-                      onPressed: () => _scanAndGo(context),
-                      child: Text(c.bottleCode == null ? 'Scanner la bouteille et partir' : 'Partir'),
-                    ),
+                    child: c.type.isEquipment
+                        ? FilledButton(
+                            onPressed: () => _handOverEquipment(context),
+                            child: const Text('Remettre le matériel'),
+                          )
+                        : FilledButton(
+                            onPressed: () => _scanAndGo(context),
+                            child: Text(c.bottleCode == null ? 'Scanner la bouteille et partir' : 'Partir'),
+                          ),
                   ),
                 ]),
             ]),

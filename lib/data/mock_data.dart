@@ -79,6 +79,31 @@ class MockData {
         mapY: .52),
   ];
 
+  /// Recharges déjà faites par la cliente de démonstration (historique des recharges).
+  static List<GasOrder> pastRefills() {
+    final now = DateTime.now();
+    GasOrder r(String ref, int daysAgo, PaymentMethod pay, String bottle, double kg, String driver) => GasOrder(
+          ref: ref,
+          format: BottleFormat.kg12,
+          address: 'Kipé · domicile',
+          landmark: 'Près de la pharmacie Aïcha, portail vert',
+          slot: '14h – 16h',
+          payment: pay,
+          createdAt: now.subtract(Duration(days: daysAgo)),
+          status: OrderStatus.closed,
+          sync: SyncStatus.synced,
+          driverName: driver,
+          bottleCode: bottle,
+          weighed: kg,
+          scannedBottle: bottle,
+        );
+    return [
+      r('BLU-0371', 61, PaymentMethod.orangeMoney, 'BLU-12K-004311', 12.4, 'Sekou Touré'),
+      r('BLU-0388', 34, PaymentMethod.cash, 'BLU-12K-004311', 12.5, 'Mamadou Diallo'),
+      r('BLU-0402', 8, PaymentMethod.momo, 'BLU-12K-004587', 12.5, 'Mamadou Diallo'),
+    ];
+  }
+
   static const myBottle = Bottle(
     serial: 'BLU-12K-004587',
     format: BottleFormat.kg12,
@@ -132,6 +157,20 @@ class MockData {
           slot: '16h – 18h',
           payment: PaymentMethod.momo,
           status: 'toPrepare',
+        ),
+        Course(
+          ref: 'BLU-0421',
+          clientName: 'Mariama Sylla',
+          clientSince: '5 mois',
+          clientOrders: 6,
+          area: 'Matoto',
+          landmark: 'Marché de Matoto, boutique de tissus',
+          note: 'Son ancien détendeur fuit : reprendre la pièce usée.',
+          format: BottleFormat.kg12,
+          slot: '16h – 18h',
+          payment: PaymentMethod.cash,
+          status: 'ready',
+          type: const OrderType(item: OrderItem.equipment, itemCode: 'detendeur', itemName: 'Détendeur'),
         ),
       ];
 
@@ -254,6 +293,56 @@ class MockData {
           scannedAt: at(10, 58),
           syncedAt: at(10, 58),
           sync: SyncStatus.synced),
+    ];
+  }
+
+  /// Achats au point de vente et livraison de matériel (démonstration) : ils s'ajoutent
+  /// aux commandes de [siteOrders] pour montrer les quatre types de commande au vendeur.
+  static List<SiteOrder> typedSiteOrders() {
+    final now = DateTime.now();
+    DateTime ago(int minutes) => now.subtract(Duration(minutes: minutes));
+    return [
+      SiteOrder(
+          ref: 'BLU-0423',
+          clientName: 'Fatou Kaba',
+          clientPhone: '621300455',
+          format: BottleFormat.kg12,
+          area: 'Taouyah',
+          landmark: 'Au point de vente',
+          slot: '16h – 18h',
+          payment: PaymentMethod.cash,
+          createdAt: ago(35),
+          type: const OrderType(mode: OrderMode.purchase)),
+      SiteOrder(
+          ref: 'BLU-0424',
+          clientName: 'Boubacar Diallo',
+          clientPhone: '664778120',
+          format: BottleFormat.kg12,
+          area: 'Taouyah',
+          landmark: 'Au point de vente',
+          slot: 'Au plus tôt',
+          payment: PaymentMethod.cash,
+          createdAt: ago(50),
+          status: OrderStatus.prepared,
+          type: const OrderType(
+              item: OrderItem.equipment,
+              mode: OrderMode.purchase,
+              itemCode: 'tuyau',
+              itemName: 'Tuyau 1,5 m',
+              qty: 2)),
+      SiteOrder(
+          ref: 'BLU-0421',
+          clientName: 'Mariama Sylla',
+          clientPhone: '622118090',
+          format: BottleFormat.kg12,
+          area: 'Matoto',
+          landmark: 'Marché de Matoto, boutique de tissus',
+          slot: '16h – 18h',
+          payment: PaymentMethod.cash,
+          createdAt: ago(75),
+          status: OrderStatus.assigned,
+          driverName: 'Mamadou Diallo',
+          type: const OrderType(item: OrderItem.equipment, itemCode: 'detendeur', itemName: 'Détendeur')),
     ];
   }
 

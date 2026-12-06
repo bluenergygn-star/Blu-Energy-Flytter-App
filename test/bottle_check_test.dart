@@ -144,8 +144,10 @@ void main() {
       expect(o.weighed, 12.4);
       expect(o.driverName, 'Mamadou Diallo');
       expect(o.sync, SyncStatus.synced);
-      expect(s.orders, hasLength(1), reason: 'une commande inconnue du téléphone est ignorée');
-      expect(s.store.readOrders().single.bottleCode, 'BLU-12K-004104');
+      // une livraison terminée inconnue du téléphone rejoint l'historique des recharges
+      expect(s.orders, hasLength(2));
+      expect(s.orders.where((x) => x.ref == 'BLU-0001').single.status, OrderStatus.delivered);
+      expect(s.store.readOrders().where((x) => x.ref == 'BLU-0430').single.bottleCode, 'BLU-12K-004104');
     });
 
     test('une confirmation faite sur le téléphone ne revient pas en arrière', () async {

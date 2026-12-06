@@ -4,7 +4,9 @@
 -- =====================================================================
 
 -- File d'attente des commandes, tous canaux confondus
-create or replace view public.v_orders with (security_invoker = true) as
+-- (o.* suit les colonnes de orders : la vue est recréée pour prendre les nouvelles)
+drop view if exists public.v_orders;
+create view public.v_orders with (security_invoker = true) as
 select o.*,
        c.full_name as customer_name, c.phone as customer_phone, c.is_b2b,
        coalesce(a.area, o.address_text) as area,

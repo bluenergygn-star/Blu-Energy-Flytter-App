@@ -205,6 +205,12 @@ create table if not exists public.orders (
   channel order_channel not null default 'app',
   format bottle_format not null,
   quantity integer not null default 1 check (quantity > 0),
+  -- Type de commande : achat au point de vente ou livraison, de gaz ou de matériel à remplacer
+  kind text not null default 'gaz' check (kind in ('gaz', 'materiel')),
+  mode text not null default 'livraison' check (mode in ('livraison', 'achat')),
+  item_code text,                      -- matériel seulement : code de equipment (detendeur, tuyau, joint…)
+  item_name text,
+  item_qty integer not null default 1 check (item_qty > 0),
   slot text,
   payment payment_method not null default 'especes',
   amount integer not null,
@@ -226,10 +232,31 @@ create table if not exists public.orders (
   departed_at timestamptz,
   delivered_at timestamptz,
   closed_at timestamptz,
-  -- Blocage volontaire : pas de livraison clôturée sans poids constaté.
+  -- Blocage volontaire : pas de livraison de gaz clôturée sans poids constaté
+  -- (le matériel et l'achat au point de vente n'ont pas de pesée à la livraison).
   constraint delivered_needs_weight
-    check (status not in ('livree', 'cloturee') or weighed_kg is not null)
+    check (status not in ('livree', 'cloturee') or weighed_kg is not null
+           or kind = 'materiel' or mode = 'achat'),
+  constraint order_item_known check (kind = 'gaz' or item_code is not null)
 );
+
+-- Base déjà installée : colonnes et règles du type de commande ajoutées sans perdre de données
+alter table public.orders add column if not exists kind text not null default 'gaz';
+alter table public.orders add column if not exists mode text not null default 'livraison';
+alter table public.orders add column if not exists item_code text;
+alter table public.orders add column if not exists item_name text;
+alter table public.orders add column if not exists item_qty integer not null default 1;
+alter table public.orders drop constraint if exists orders_kind_check;
+alter table public.orders add constraint orders_kind_check check (kind in ('gaz', 'materiel'));
+alter table public.orders drop constraint if exists orders_mode_check;
+alter table public.orders add constraint orders_mode_check check (mode in ('livraison', 'achat'));
+alter table public.orders drop constraint if exists orders_item_qty_check;
+alter table public.orders add constraint orders_item_qty_check check (item_qty > 0);
+alter table public.orders drop constraint if exists order_item_known;
+alter table public.orders add constraint order_item_known check (kind = 'gaz' or item_code is not null);
+alter table public.orders drop constraint if exists delivered_needs_weight;
+alter table public.orders add constraint delivered_needs_weight
+  check (status not in ('livree', 'cloturee') or weighed_kg is not null or kind = 'materiel' or mode = 'achat');
 create index if not exists orders_status_created_at_idx on public.orders (status, created_at desc);
 create index if not exists orders_driver_id_status_idx on public.orders (driver_id, status);
 create index if not exists orders_customer_id_created_at_idx on public.orders (customer_id, created_at desc);

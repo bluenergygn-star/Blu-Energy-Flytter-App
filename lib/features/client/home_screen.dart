@@ -8,6 +8,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import 'depots_screen.dart';
 import 'order_screen.dart';
+import 'refills_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onDepots, required this.onTracking});
@@ -116,6 +117,43 @@ class HomeScreen extends StatelessWidget {
             ]),
           ),
         ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        child: BeCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const IconBubble(Icons.autorenew),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Recharger mon gaz', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                  Text(
+                      app.lastRefill == null
+                          ? 'Votre bouteille est vide ? Demandez une recharge.'
+                          : 'Dernière recharge le ${dayMonth(app.lastRefill!.createdAt)} · ${app.lastRefill!.format.label}',
+                      style: const TextStyle(color: BE.muted, fontSize: 12.5)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: active != null ? null : () => askRefill(context),
+                  child: Text(active != null ? 'Recharge en cours' : 'Demander une recharge'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
+                onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => RefillsScreen(onTracking: onTracking))),
+                child: const Text('Historique'),
+              ),
+            ]),
+          ]),
+        ),
+      ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: SectionTitle('Dépôts blue energy près de vous', action: 'Voir tout', onAction: onDepots),

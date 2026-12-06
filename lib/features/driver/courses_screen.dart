@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../common/notifications_screen.dart';
+import '../../common/order_type_chip.dart';
 import '../../common/ticket_screen.dart';
 import '../../data/ticket.dart';
 import '../../core/theme.dart';
@@ -161,7 +162,13 @@ class _CourseCard extends StatelessWidget {
         ]),
         const SizedBox(height: 12),
         Row(children: [
-          Text(c.format.label, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
+          Flexible(
+            child: Text(c.type.isGas ? c.format.label : c.type.what(c.format),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
+          ),
+          const SizedBox(width: 8),
+          OrderTypeChip(c.type),
           const Spacer(),
           const Icon(Icons.chevron_right, color: BE.muted),
         ]),

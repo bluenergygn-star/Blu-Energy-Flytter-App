@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../common/order_type_chip.dart';
 import '../../common/ticket_screen.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -29,6 +30,17 @@ String whenLabel(DateTime d) {
       OrderStatus.delivered || OrderStatus.closed => (ChipTone.green, Icons.check),
       OrderStatus.failed || OrderStatus.cancelled => (ChipTone.red, Icons.block),
     };
+
+/// Libellé du statut selon le type : un achat se « retire » et est « remis » au client.
+String _statusLabel(SiteOrder o) {
+  if (!o.type.isPurchase) return o.status.label;
+  return switch (o.status) {
+    OrderStatus.received => 'Reçue',
+    OrderStatus.assigned || OrderStatus.prepared || OrderStatus.onTheWay => 'Prête à retirer',
+    OrderStatus.delivered || OrderStatus.closed => 'Remise au client',
+    _ => o.status.label,
+  };
+}
 
 /// Suivi des commandes des clients rattachées au site du vendeur.
 class SiteOrdersScreen extends StatefulWidget {
@@ -149,16 +161,19 @@ class SiteOrderTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500)),
-            Text('${o.ref} · ${o.format.label} · ${o.area}',
+            Text('${o.ref} · ${o.type.what(o.format)}${o.type.isDelivery ? ' · ${o.area}' : ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: BE.muted, fontSize: 12.5)),
+            const SizedBox(height: 4),
+            OrderTypeChip(o.type),
+            const SizedBox(height: 2),
             Text(whenLabel(o.createdAt), style: const TextStyle(color: BE.faint, fontSize: 12)),
           ]),
         ),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          StatusChip(o.status.label, tone: tone),
+          StatusChip(_statusLabel(o), tone: tone),
           const SizedBox(height: 6),
           Text(gnf(o.amount), style: const TextStyle(fontSize: 13)),
         ]),
@@ -173,6 +188,15 @@ class SiteOrderDetailScreen extends StatelessWidget {
   final String orderRef;
 
   static const _steps = ['Reçue', 'Livreur affecté', 'Préparée', 'En route', 'Livrée'];
+  static const _purchaseSteps = ['Reçue', 'Préparée (à retirer)', 'Remise au client'];
+
+  /// Rang dans le parcours d'un achat : 0 reçue, 1 prête à retirer, 2 remise.
+  static int _purchaseStep(SiteOrder o) => switch (o.status) {
+        OrderStatus.received => 0,
+        OrderStatus.assigned || OrderStatus.prepared || OrderStatus.onTheWay => 1,
+        OrderStatus.delivered || OrderStatus.closed => 2,
+        _ => -1,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -186,6 +210,8 @@ class SiteOrderDetailScreen extends StatelessWidget {
     final o = matches.first;
     final (tone, _) = orderTone(o.status);
     final stopped = o.step < 0;
+    final purchase = o.type.isPurchase;
+    final steps = purchase ? _purchaseSteps : _steps;
 
     return Scaffold(
       appBar: AppBar(title: Text(o.ref), actions: [
@@ -197,7 +223,7 @@ class SiteOrderDetailScreen extends StatelessWidget {
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         Row(children: [
-          StatusChip(o.status.label, tone: tone),
+          StatusChip(_statusLabel(o), tone: tone),
           const SizedBox(width: 10),
           Expanded(
             child: Text('Reçue ${whenLabel(o.createdAt)}',
@@ -207,6 +233,8 @@ class SiteOrderDetailScreen extends StatelessWidget {
                 style: const TextStyle(color: BE.muted, fontSize: 12.5)),
           ),
         ]),
+        const SizedBox(height: 8),
+        Align(alignment: Alignment.centerLeft, child: OrderTypeChip(o.type)),
         const SizedBox(height: 12),
         BeCard(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
@@ -223,8 +251,8 @@ class SiteOrderDetailScreen extends StatelessWidget {
                   ),
                 ])
               : Column(children: [
-                  for (var i = 0; i < _steps.length; i++)
-                    _stepRow(i, o, last: i == _steps.length - 1),
+                  for (var i = 0; i < steps.length; i++)
+                    _stepRow(i, o, steps, last: i == steps.length - 1),
                 ]),
         ),
         const SectionTitle('Client'),
@@ -257,21 +285,27 @@ class SiteOrderDetailScreen extends StatelessWidget {
             label: const Text('Voir la fiche client'),
           ),
         ],
-        const SectionTitle('Livraison'),
+        SectionTitle(purchase ? 'Retrait au point de vente' : 'Livraison'),
         BeCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: Column(children: [
-            KeyValue('Quartier', o.area.isEmpty ? '—' : o.area),
-            if (o.landmark.isNotEmpty) KeyValue('Repère', o.landmark),
-            KeyValue('Créneau', o.slot.isEmpty ? '—' : o.slot),
-            KeyValue('Livreur', o.driverName ?? 'pas encore affecté'),
-          ]),
+          child: purchase
+              ? Column(children: [
+                  const KeyValue('Mode', 'Le client vient retirer'),
+                  KeyValue('Heure de passage', o.slot.isEmpty ? '—' : o.slot),
+                ])
+              : Column(children: [
+                  KeyValue('Quartier', o.area.isEmpty ? '—' : o.area),
+                  if (o.landmark.isNotEmpty) KeyValue('Repère', o.landmark),
+                  KeyValue('Créneau', o.slot.isEmpty ? '—' : o.slot),
+                  KeyValue('Livreur', o.driverName ?? 'pas encore affecté'),
+                ]),
         ),
         const SectionTitle('Commande'),
         BeCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           child: Column(children: [
-            KeyValue('Bouteille', 'Recharge ${o.format.label}'),
+            KeyValue('Type', o.type.label),
+            KeyValue(o.type.isGas ? 'Bouteille' : 'Matériel', o.type.what(o.format)),
             if (o.bottleCode != null) KeyValue('Numéro de série', o.bottleCode!),
             if (o.weighed != null) KeyValue('Poids constaté', kg(o.weighed!)),
             KeyValue('Paiement', o.payment.label),
@@ -280,6 +314,20 @@ class SiteOrderDetailScreen extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 16),
+        if (purchase && o.open) ...[
+          FilledButton.icon(
+            onPressed: () async {
+              await AppScope.read(context).handOverSiteOrder(o);
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text('${o.ref} remise au client')));
+            },
+            icon: const Icon(Icons.handshake_outlined),
+            label: const Text('Remettre au client'),
+          ),
+          const SizedBox(height: 10),
+        ],
         OutlinedButton.icon(
           onPressed: () => _ticket(context, o),
           icon: const Icon(Icons.receipt_long_outlined),
@@ -289,13 +337,15 @@ class SiteOrderDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _stepRow(int i, SiteOrder o, {required bool last}) {
-    final done = i < o.step || (o.step == 4 && i == 4);
-    final current = i == o.step && o.step < 4;
+  Widget _stepRow(int i, SiteOrder o, List<String> steps, {required bool last}) {
+    final cur = o.type.isPurchase ? _purchaseStep(o) : o.step;
+    final end = steps.length - 1;
+    final done = i < cur || (cur == end && i == end);
+    final current = i == cur && cur < end;
     final color = done ? BE.green : (current ? BE.blue : BE.faint);
     String? time;
     if (i == 0) time = hhmm(o.createdAt);
-    if (i == 4 && o.deliveredAt != null) time = hhmm(o.deliveredAt!);
+    if (i == end && o.deliveredAt != null) time = hhmm(o.deliveredAt!);
     return IntrinsicHeight(
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
@@ -325,7 +375,7 @@ class SiteOrderDetailScreen extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 14),
             child: Row(children: [
               Expanded(
-                child: Text(_steps[i],
+                child: Text(steps[i],
                     style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: current ? FontWeight.w600 : FontWeight.w400,

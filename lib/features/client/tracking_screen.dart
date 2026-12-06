@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../common/order_type_chip.dart';
 import '../../common/chat_screen.dart';
 import '../../common/scanner_screen.dart';
 import '../../common/ticket_screen.dart';
@@ -51,7 +52,7 @@ class OrdersTab extends StatelessWidget {
                       context, TicketData.fromOrder(o, clientName: app.session?.name)),
                   child: Row(children: [
                     Expanded(
-                      child: KeyValue('${o.ref} · ${o.format.label}',
+                      child: KeyValue('${o.ref} · ${o.type.isGas && o.type.isDelivery ? o.format.label : o.type.what(o.format)}',
                           '${o.status.label} · ${dayMonth(o.createdAt)}'),
                     ),
                     const SizedBox(width: 8),
@@ -136,7 +137,22 @@ class _Tracking extends StatelessWidget {
       _ => 3,
     };
     final eta = o.createdAt.add(const Duration(minutes: 90));
+    final purchase = o.type.isPurchase;
     final icons = [Icons.mail_outline, Icons.inventory_2_outlined, Icons.local_shipping_outlined, Icons.home_outlined];
+    // Achat au point de vente : pas de livreur, trois étapes (reçue, prête à retirer, retirée).
+    final labels = purchase
+        ? ['Reçue', 'Prête à retirer', 'Retirée']
+        : [for (final st in steps) st.label];
+    final shown = purchase ? 3 : steps.length;
+    final currentShown = purchase
+        ? switch (o.status) {
+            OrderStatus.received => 0,
+            OrderStatus.assigned || OrderStatus.prepared || OrderStatus.onTheWay => 1,
+            _ => 2,
+          }
+        : current;
+    final purchaseIcons = [Icons.mail_outline, Icons.inventory_2_outlined, Icons.storefront_outlined];
+    final hasBottle = o.type.isGas;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         padding: const EdgeInsets.all(16),
@@ -145,11 +161,14 @@ class _Tracking extends StatelessWidget {
           Row(children: [
             const Icon(Icons.schedule, color: Color(0xFFC7D6F3), size: 16),
             const SizedBox(width: 4),
-            const Text('Arrivée estimée', style: TextStyle(color: Color(0xFFC7D6F3))),
+            Text(purchase ? 'À retirer' : 'Arrivée estimée', style: const TextStyle(color: Color(0xFFC7D6F3))),
             const Spacer(),
             StatusChip(o.ref, tone: ChipTone.lightBlue),
           ]),
-          Text(hhmm(eta), style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 4),
+          Align(alignment: Alignment.centerLeft, child: OrderTypeChip(o.type)),
+          const SizedBox(height: 4),
+          Text(purchase ? o.slot : hhmm(eta), style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w500)),
           Text(
               o.sync == SyncStatus.pending
                   ? 'Commande préparée hors ligne · envoyée à la reconnexion'
@@ -159,28 +178,29 @@ class _Tracking extends StatelessWidget {
               style: const TextStyle(color: Colors.white)),
           const SizedBox(height: 16),
           Row(children: [
-            for (var i = 0; i < steps.length; i++)
+            for (var i = 0; i < shown; i++)
               Expanded(
                 child: Column(children: [
                   Container(
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: i <= current ? Colors.white : Colors.white.withAlpha(40),
+                      color: i <= currentShown ? Colors.white : Colors.white.withAlpha(40),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(icons[i], size: 20, color: i <= current ? BE.blue : Colors.white70),
+                    child: Icon(purchase ? purchaseIcons[i] : icons[i],
+                        size: 20, color: i <= currentShown ? BE.blue : Colors.white70),
                   ),
                   const SizedBox(height: 6),
-                  Text(steps[i].label,
-                      style: TextStyle(color: i <= current ? Colors.white : Colors.white60, fontSize: 12)),
+                  Text(labels[i],
+                      style: TextStyle(color: i <= currentShown ? Colors.white : Colors.white60, fontSize: 12)),
                 ]),
               ),
           ]),
         ]),
       ),
       const SizedBox(height: 10),
-      if (o.driverName != null)
+      if (o.driverName != null && !purchase)
         BeCard(
           child: Row(children: [
             Avatar(o.driverName!, size: 44, online: true),
@@ -213,28 +233,33 @@ class _Tracking extends StatelessWidget {
           ]),
         ),
       const SizedBox(height: 10),
-      const BeCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('À votre porte, devant vous', style: TextStyle(color: BE.muted)),
-          SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: _Promise(Icons.monitor_weight_outlined, 'Pesée de la bouteille')),
-            Expanded(child: _Promise(Icons.shield_outlined, 'Contrôle du détendeur')),
-            Expanded(child: _Promise(Icons.receipt_long_outlined, 'Reçu par WhatsApp')),
+      if (hasBottle && !purchase) ...[
+        const BeCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('À votre porte, devant vous', style: TextStyle(color: BE.muted)),
+            SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: _Promise(Icons.monitor_weight_outlined, 'Pesée de la bouteille')),
+              Expanded(child: _Promise(Icons.shield_outlined, 'Contrôle du détendeur')),
+              Expanded(child: _Promise(Icons.receipt_long_outlined, 'Reçu par WhatsApp')),
+            ]),
           ]),
-        ]),
-      ),
-      const SizedBox(height: 10),
+        ),
+        const SizedBox(height: 10),
+      ],
       BeCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Column(children: [
-          KeyValue('Adresse', o.address),
+          KeyValue('Type', o.type.label),
+          KeyValue(o.type.isGas ? 'Bouteille' : 'Matériel', o.type.what(o.format)),
+          KeyValue(purchase ? 'Point de vente' : 'Adresse', o.address),
           KeyValue('Paiement', o.payment.label),
           KeyValue('Total', gnf(o.total, withUnit: true), bold: true),
         ]),
       ),
       const SizedBox(height: 14),
-      if (o.bottleCode != null &&
+      if (hasBottle &&
+          o.bottleCode != null &&
           (o.status == OrderStatus.prepared ||
               o.status == OrderStatus.onTheWay ||
               o.status == OrderStatus.delivered)) ...[
@@ -263,13 +288,14 @@ class _Tracking extends StatelessWidget {
         ),
         const SizedBox(height: 8),
       ],
-      if (o.status == OrderStatus.prepared || o.status == OrderStatus.onTheWay)
+      if (hasBottle && (o.status == OrderStatus.prepared || o.status == OrderStatus.onTheWay))
         OutlinedButton.icon(
           onPressed: () => _scanBottle(context, confirm: false),
           icon: const Icon(Icons.qr_code_scanner),
           label: const Text('Vérifier ma bouteille'),
         ),
-      if (o.status == OrderStatus.prepared || o.status == OrderStatus.onTheWay) const SizedBox(height: 8),
+      if (hasBottle && (o.status == OrderStatus.prepared || o.status == OrderStatus.onTheWay))
+        const SizedBox(height: 8),
       if (o.status == OrderStatus.delivered)
         FilledButton.icon(
           onPressed: () => _scanBottle(context, confirm: true),

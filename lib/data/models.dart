@@ -225,6 +225,101 @@ enum BottleCheck {
   invalid,
 }
 
+/// Ce que la commande contient : du gaz, ou du matériel à remplacer (détendeur, tuyau, joint).
+enum OrderItem { gas, equipment }
+
+/// Comment le client la reçoit : livrée chez lui par un livreur, ou achetée au point de vente.
+enum OrderMode { delivery, purchase }
+
+/// Matériel que le client peut commander pour remplacer une pièce usée.
+class EquipmentOffer {
+  const EquipmentOffer(this.code, this.name, this.price);
+  final String code;
+  final String name;
+  final int price;
+}
+
+const equipmentCatalog = <EquipmentOffer>[
+  EquipmentOffer('detendeur', 'Détendeur', 85000),
+  EquipmentOffer('tuyau', 'Tuyau 1,5 m', 35000),
+  EquipmentOffer('joint', 'Joint', 5000),
+];
+
+/// Type d'une commande, connu du client, du vendeur et du livreur :
+/// achat ou livraison, de gaz ou de matériel à remplacer.
+class OrderType {
+  const OrderType({
+    this.item = OrderItem.gas,
+    this.mode = OrderMode.delivery,
+    this.itemCode,
+    this.itemName,
+    this.qty = 1,
+  });
+
+  final OrderItem item;
+  final OrderMode mode;
+
+  /// Matériel seulement : code du catalogue (detendeur, tuyau, joint), nom affiché, quantité.
+  final String? itemCode;
+  final String? itemName;
+  final int qty;
+
+  bool get isGas => item == OrderItem.gas;
+  bool get isEquipment => item == OrderItem.equipment;
+  bool get isPurchase => mode == OrderMode.purchase;
+  bool get isDelivery => mode == OrderMode.delivery;
+
+  /// « Livraison de gaz », « Achat de gaz », « Livraison de matériel », « Achat de matériel »
+  String get label => '${isPurchase ? 'Achat' : 'Livraison'} de ${isGas ? 'gaz' : 'matériel'}';
+
+  /// Ce qui est commandé : « Recharge 12,5 kg » ou « Détendeur × 2 ».
+  String what(BottleFormat f) => isGas
+      ? '${isPurchase ? 'Gaz' : 'Recharge'} ${f.label}'
+      : '${itemName ?? 'Matériel'}${qty > 1 ? ' × $qty' : ''}';
+
+  int get unitPrice => equipmentCatalog.where((e) => e.code == itemCode).firstOrNull?.price ?? 0;
+
+  /// Montant : prix homologué du gaz, ou prix du matériel × quantité.
+  int amountFor(BottleFormat f) => isGas ? f.price : unitPrice * qty;
+
+  Map<String, dynamic> toJson() => {
+        'item': item.name,
+        'mode': mode.name,
+        'itemCode': itemCode,
+        'itemName': itemName,
+        'qty': qty,
+      };
+
+  factory OrderType.fromJson(Object? j) {
+    if (j is! Map) return const OrderType();
+    return OrderType(
+      item: OrderItem.values.asNameMap()[j['item']] ?? OrderItem.gas,
+      mode: OrderMode.values.asNameMap()[j['mode']] ?? OrderMode.delivery,
+      itemCode: j['itemCode'] as String?,
+      itemName: j['itemName'] as String?,
+      qty: (j['qty'] as num?)?.toInt() ?? 1,
+    );
+  }
+
+  /// Format envoyé au back-office (colonnes kind, mode, item_code, item_name, item_qty).
+  Map<String, dynamic> serverJson() => {
+        'kind': isGas ? 'gaz' : 'materiel',
+        'mode': isPurchase ? 'achat' : 'livraison',
+        'item': itemCode,
+        'itemName': itemName,
+        'qty': qty,
+      };
+
+  /// Lit une ligne du back-office : `my_orders`, `vendor_orders`.
+  factory OrderType.fromServer(Map<String, dynamic> r) => OrderType(
+        item: r['kind'] == 'materiel' ? OrderItem.equipment : OrderItem.gas,
+        mode: r['mode'] == 'achat' ? OrderMode.purchase : OrderMode.delivery,
+        itemCode: r['item_code'] as String?,
+        itemName: r['item_name'] as String?,
+        qty: (r['item_qty'] as num?)?.toInt() ?? 1,
+      );
+}
+
 class GasOrder {
   final String ref;
   final BottleFormat format;
@@ -238,6 +333,12 @@ class GasOrder {
   String? driverName;
   String? bottleCode;
   double? weighed;
+
+  /// Gaz ou matériel, achat au point de vente ou livraison.
+  final OrderType type;
+
+  /// Achat : point de vente où le client vient retirer sa commande.
+  final String? siteId;
 
   /// Bouteille scannée par le client à la réception (null tant qu'il n'a pas scanné).
   String? scannedBottle;
@@ -256,13 +357,41 @@ class GasOrder {
     this.bottleCode,
     this.weighed,
     this.scannedBottle,
+    this.type = const OrderType(),
+    this.siteId,
   });
 
-  int get total => format.price;
+  int get total => type.amountFor(format);
+
+  /// Commande telle que la renvoie `my_orders` : sert à retrouver l'historique des recharges
+  /// (autre téléphone, application réinstallée, commande prise par WhatsApp ou téléphone).
+  factory GasOrder.fromServer(Map<String, dynamic> r) => GasOrder(
+        ref: r['ref'] as String,
+        format: r['format'] == 'kg6' ? BottleFormat.kg6 : BottleFormat.kg12,
+        address: (r['area'] as String?)?.isNotEmpty == true ? r['area'] as String : 'Adresse non précisée',
+        landmark: (r['landmark'] as String?) ?? '',
+        slot: (r['slot'] as String?) ?? '',
+        payment: switch (r['payment']) {
+          'orange_money' => PaymentMethod.orangeMoney,
+          'momo' => PaymentMethod.momo,
+          'portefeuille' => PaymentMethod.wallet,
+          _ => PaymentMethod.cash,
+        },
+        createdAt: DateTime.tryParse('${r['created_at']}')?.toLocal() ?? DateTime.now(),
+        status: orderStatusFromServer(r['status'] as String?),
+        sync: SyncStatus.synced,
+        driverName: r['driver'] as String?,
+        bottleCode: r['bottle'] as String?,
+        weighed: (r['weighed_kg'] as num?)?.toDouble(),
+        type: OrderType.fromServer(r),
+        siteId: r['site'] as String?,
+      );
 
   Map<String, dynamic> toJson() => {
         'ref': ref,
         'format': format.name,
+        'type': type.toJson(),
+        'siteId': siteId,
         'address': address,
         'landmark': landmark,
         'slot': slot,
@@ -290,6 +419,8 @@ class GasOrder {
         bottleCode: j['bottleCode'] as String?,
         weighed: (j['weighed'] as num?)?.toDouble(),
         scannedBottle: j['scannedBottle'] as String?,
+        type: OrderType.fromJson(j['type']),
+        siteId: j['siteId'] as String?,
       );
 }
 
@@ -305,6 +436,9 @@ class Course {
   final BottleFormat format;
   final String slot;
   final PaymentMethod payment;
+
+  /// Livraison de gaz ou de matériel à remplacer.
+  final OrderType type;
   String status; // 'ready' | 'toPrepare' | 'inProgress' | 'done' | 'failed'
   String? bottleCode;
   double? weight;
@@ -327,6 +461,7 @@ class Course {
     required this.slot,
     required this.payment,
     required this.status,
+    this.type = const OrderType(),
     this.bottleCode,
     this.weight,
     Map<String, bool>? safety,
@@ -334,7 +469,7 @@ class Course {
     this.receiptSent = false,
   }) : safety = safety ?? {'Détendeur': true, 'Tuyau': true, 'Joint': true};
 
-  int get amount => format.price;
+  int get amount => type.amountFor(format);
 }
 
 /// Bouteille suivie individuellement (module parc).
@@ -462,10 +597,14 @@ class SiteOrder {
     this.bottleCode,
     this.weighed,
     this.deliveredAt,
+    this.type = const OrderType(),
   });
 
   final String ref;
   final String clientName;
+
+  /// Achat ou livraison, de gaz ou de matériel à remplacer.
+  final OrderType type;
 
   /// Numéro sans indicatif (622450000).
   final String clientPhone;
@@ -481,7 +620,7 @@ class SiteOrder {
   double? weighed;
   DateTime? deliveredAt;
 
-  int get amount => format.price;
+  int get amount => type.amountFor(format);
 
   /// Commande encore à suivre (ni livrée, ni clôturée, ni annulée, ni en échec).
   bool get open => switch (status) {
@@ -520,6 +659,7 @@ class SiteOrder {
         'bottleCode': bottleCode,
         'weighed': weighed,
         'deliveredAt': deliveredAt?.toIso8601String(),
+        'type': type.toJson(),
       };
 
   factory SiteOrder.fromJson(Map<String, dynamic> j) => SiteOrder(
@@ -538,6 +678,7 @@ class SiteOrder {
         weighed: (j['weighed'] as num?)?.toDouble(),
         deliveredAt:
             j['deliveredAt'] == null ? null : DateTime.parse(j['deliveredAt'] as String),
+        type: OrderType.fromJson(j['type']),
       );
 
   /// Ligne renvoyée par la fonction `vendor_orders` du back-office
@@ -567,6 +708,7 @@ class SiteOrder {
       deliveredAt: j['delivered_at'] == null
           ? null
           : DateTime.parse(j['delivered_at'] as String).toLocal(),
+      type: OrderType.fromServer(j),
     );
   }
 }

@@ -86,7 +86,10 @@ class AppState extends ChangeNotifier {
     }
     siteOrders = store.readSiteOrders();
     if (session?.role == Role.vendor && siteOrders.isEmpty && api.isDemo) {
-      siteOrders = MockData.siteOrders();
+      siteOrders = [...MockData.typedSiteOrders(), ...MockData.siteOrders()];
+    }
+    if (session?.role == Role.client && orders.isEmpty && api.isDemo) {
+      orders = MockData.pastRefills();
     }
     applyStoredHours();
 
@@ -356,9 +359,13 @@ class AppState extends ChangeNotifier {
       sales = MockData.vendorSalesSeed(s.siteId ?? 'taouyah', s.phone);
       await store.writeSales(sales);
     }
+    if (s.role == Role.client && orders.isEmpty && api.isDemo) {
+      orders = MockData.pastRefills();
+      await store.writeOrders(orders);
+    }
     notifications = store.readNotifications(s.phone);
     if (s.role == Role.vendor && siteOrders.isEmpty && api.isDemo) {
-      siteOrders = MockData.siteOrders();
+      siteOrders = [...MockData.typedSiteOrders(), ...MockData.siteOrders()];
       unawaited(store.writeSiteOrders(siteOrders));
     }
     await _seedWelcome();
@@ -523,6 +530,8 @@ class AppState extends ChangeNotifier {
     required String landmark,
     required String slot,
     required PaymentMethod payment,
+    OrderType type = const OrderType(),
+    String? siteId,
   }) async {
     final ref = 'BLU-0${400 + orders.length + 12 + _rnd.nextInt(80)}';
     final o = GasOrder(
@@ -533,6 +542,8 @@ class AppState extends ChangeNotifier {
       slot: slot,
       payment: payment,
       createdAt: DateTime.now(),
+      type: type,
+      siteId: type.isPurchase ? siteId : null,
     );
     orders.add(o);
     await store.writeOrders(orders);
@@ -541,14 +552,65 @@ class AppState extends ChangeNotifier {
           '$ref sera envoyée dès le retour du réseau. Vous serez prévenu à sa confirmation.',
           ref: ref);
     }
-    await _enqueue('order', {...o.toJson(), 'phone': session?.phone}, id: 'order-$ref');
+    await _enqueue('order', {...o.toJson(), ...type.serverJson(), 'site': o.siteId, 'phone': session?.phone},
+        id: 'order-$ref');
     return o;
+  }
+
+  // Recharges ---------------------------------------------------------
+  /// Recharges de gaz faites (livrées, retirées ou confirmées par le scan), de la plus récente
+  /// à la plus ancienne. Le matériel acheté ou livré n'est pas une recharge.
+  List<GasOrder> get refillsDone => (orders
+          .where((o) => o.type.isGas && (o.status == OrderStatus.delivered || o.status == OrderStatus.closed))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
+
+  /// Historique : toutes les commandes passées sauf celle en cours, la plus récente d'abord.
+  List<GasOrder> get refillHistory {
+    final active = activeOrder;
+    return orders.where((o) => o != active).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  GasOrder? get lastRefill => refillsDone.firstOrNull;
+
+  int get refillsSpent => refillsDone.fold(0, (sum, o) => sum + o.total);
+
+  /// Format habituel : celui de la dernière recharge, sinon 12,5 kg.
+  BottleFormat get usualFormat => lastRefill?.format ?? BottleFormat.kg12;
+
+  /// Jours entre deux recharges en moyenne (au moins deux recharges).
+  int? get refillEveryDays {
+    final d = refillsDone;
+    if (d.length < 2) return null;
+    final span = d.first.createdAt.difference(d.last.createdAt).inMinutes / 1440;
+    return (span / (d.length - 1)).round().clamp(1, 365);
+  }
+
+  /// Date estimée de la prochaine recharge, d'après les habitudes.
+  DateTime? get nextRefillEstimate {
+    final every = refillEveryDays, last = lastRefill;
+    if (every == null || last == null) return null;
+    return last.createdAt.add(Duration(days: every));
   }
 
   /// Démonstration : fait avancer la commande d'une étape (le vrai statut
   /// arrive du dashboard par notification).
   void advanceOrderDemo(GasOrder o) {
-    final next = switch (o.status) {
+    if (o.type.isPurchase) {
+      // Achat au point de vente : pas de livreur. Reçue → prête à retirer → remise au client.
+      final next = switch (o.status) {
+        OrderStatus.received => OrderStatus.prepared,
+        OrderStatus.prepared => OrderStatus.closed,
+        _ => o.status,
+      };
+      if (next == o.status) return;
+      if (o.type.isGas && next == OrderStatus.prepared) {
+        o.bottleCode = o.format == BottleFormat.kg6 ? 'BLU-06K-001377' : 'BLU-12K-004587';
+      }
+      onOrderStatus(o, next);
+      return;
+    }
+    var next = switch (o.status) {
       OrderStatus.received => OrderStatus.assigned,
       OrderStatus.assigned => OrderStatus.prepared,
       OrderStatus.prepared => OrderStatus.onTheWay,
@@ -556,11 +618,13 @@ class AppState extends ChangeNotifier {
       _ => o.status,
     };
     if (next == o.status) return;
+    // Matériel livré : pas de bouteille à scanner, la commande est close à la remise (comme sur le serveur).
+    if (next == OrderStatus.delivered && o.type.isEquipment) next = OrderStatus.closed;
     o.driverName ??= 'Mamadou Diallo';
     if (next == OrderStatus.prepared) {
       o.bottleCode = o.format == BottleFormat.kg6 ? 'BLU-06K-001377' : 'BLU-12K-004587';
     }
-    if (next == OrderStatus.delivered) o.weighed = o.format.weight;
+    if (next == OrderStatus.delivered && o.type.isGas) o.weighed = o.format.weight;
     onOrderStatus(o, next);
   }
 
@@ -573,16 +637,27 @@ class AppState extends ChangeNotifier {
         notify(NotifKind.orderAssigned, 'Livreur affecté',
             '${o.driverName ?? 'Un livreur'} va préparer votre commande ${o.ref}.', ref: o.ref);
       case OrderStatus.prepared:
-        notify(NotifKind.orderPrepared, 'Bouteille préparée',
-            'Votre ${o.format.label}${o.bottleCode == null ? '' : ' (${o.bottleCode})'} est prête à partir.',
-            ref: o.ref);
+        if (o.type.isPurchase) {
+          notify(NotifKind.orderPrepared, 'Commande prête à retirer',
+              '${o.type.what(o.format)} vous attend au point de vente. Présentez le numéro ${o.ref}.',
+              ref: o.ref);
+        } else if (o.type.isEquipment) {
+          notify(NotifKind.orderPrepared, 'Matériel préparé',
+              '${o.type.what(o.format)} est prêt à partir.', ref: o.ref);
+        } else {
+          notify(NotifKind.orderPrepared, 'Bouteille préparée',
+              'Votre ${o.format.label}${o.bottleCode == null ? '' : ' (${o.bottleCode})'} est prête à partir.',
+              ref: o.ref);
+        }
       case OrderStatus.onTheWay:
         notify(NotifKind.orderOnTheWay, 'Votre livreur est en route',
             '${o.driverName ?? 'Le livreur'} arrive vers ${hhmm(o.createdAt.add(const Duration(minutes: 90)))}. Gardez votre téléphone près de vous.',
             ref: o.ref);
       case OrderStatus.delivered:
         notify(NotifKind.orderDelivered, 'Livraison effectuée',
-            'Bouteille pesée : ${kg(o.weighed ?? o.format.weight)}. Scannez la collerette pour confirmer.',
+            o.type.isGas
+                ? 'Bouteille pesée : ${kg(o.weighed ?? o.format.weight)}. Scannez la collerette pour confirmer.'
+                : '${o.type.what(o.format)} est livré. Vérifiez la pièce avant de signer.',
             ref: o.ref);
       case OrderStatus.closed:
         notify(NotifKind.orderClosed, 'Merci !',
@@ -645,7 +720,17 @@ class AppState extends ChangeNotifier {
       for (final r in rows) {
         final key = r['client_ref'] as String? ?? '';
         final matches = orders.where((o) => 'order-${o.ref}' == key || o.ref == r['ref']);
-        if (matches.isEmpty) continue;
+        if (matches.isEmpty) {
+          // Recharge faite d'un autre téléphone ou par WhatsApp : elle rejoint l'historique.
+          // Seules les livraisons terminées sont reprises, jamais une commande en cours.
+          final done = orderStatusFromServer(r['status'] as String?);
+          if (r['ref'] is String && (done == OrderStatus.delivered || done == OrderStatus.closed)) {
+            orders.add(GasOrder.fromServer(r));
+            orders.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+            changed = true;
+          }
+          continue;
+        }
         final o = matches.first;
         final next = orderStatusFromServer(r['status'] as String?);
         final bottle = r['bottle'] as String?;
@@ -722,6 +807,23 @@ class AppState extends ChangeNotifier {
       'safety': c.safety,
       'payment': c.payment.name,
       'empty': emptyCode,
+      'at': DateTime.now().toIso8601String(),
+    }, id: 'delivery-${c.ref}');
+  }
+
+  /// Livraison de matériel à remplacer : pas de bouteille ni de pesée, le livreur remet la pièce.
+  Future<void> deliverEquipment(Course c) async {
+    c.receiptSent = true;
+    c.status = 'done';
+    c.closedAt = DateTime.now();
+    notify(NotifKind.courseDone, 'Livraison de matériel faite',
+        '${c.ref} · ${c.clientName} : ${c.type.what(c.format)} remis. Reçu envoyé par WhatsApp.',
+        ref: c.ref, silent: true);
+    notifyListeners();
+    await _enqueue('delivery', {
+      'ref': c.ref,
+      'kind': 'materiel',
+      'payment': c.payment.name,
       'at': DateTime.now().toIso8601String(),
     }, id: 'delivery-${c.ref}');
   }
@@ -962,22 +1064,41 @@ class AppState extends ChangeNotifier {
     if (next == OrderStatus.delivered || next == OrderStatus.closed) o.deliveredAt ??= DateTime.now();
     final (title, body) = switch (next) {
       OrderStatus.assigned => ('Livreur affecté', '${o.ref} : ${o.driverName ?? 'un livreur'} prend la commande de ${o.clientName}.'),
-      OrderStatus.prepared => ('Commande préparée', '${o.ref} : la bouteille ${o.format.label} de ${o.clientName} est prête.'),
+      OrderStatus.prepared => o.type.isPurchase
+          ? ('Commande à remettre', '${o.ref} : ${o.type.what(o.format)} est prêt pour ${o.clientName}, qui vient le retirer.')
+          : ('Commande préparée', '${o.ref} : ${o.type.isGas ? 'la bouteille ${o.format.label}' : o.type.what(o.format)} de ${o.clientName} est prête.'),
       OrderStatus.onTheWay => ('Commande en route', '${o.ref} : ${o.driverName ?? 'le livreur'} est parti chez ${o.clientName}.'),
-      OrderStatus.delivered || OrderStatus.closed => ('Commande livrée', '${o.ref} : ${o.clientName} est livré(e).'),
+      OrderStatus.delivered || OrderStatus.closed => o.type.isPurchase
+          ? ('Commande remise', '${o.ref} : ${o.clientName} a retiré ${o.type.what(o.format)}.')
+          : ('Commande livrée', '${o.ref} : ${o.clientName} est livré(e).'),
       OrderStatus.cancelled => ('Commande annulée', '${o.ref} : ${o.clientName} a annulé sa commande.'),
       OrderStatus.failed => ('Livraison non aboutie', '${o.ref} : la livraison chez ${o.clientName} n\'a pas abouti.'),
-      OrderStatus.received => ('Commande reçue', '${o.ref} : ${o.clientName}, ${o.format.label}.'),
+      OrderStatus.received => ('Commande reçue', '${o.ref} · ${o.type.label} : ${o.clientName}, ${o.type.what(o.format)}.'),
     };
     notify(NotifKind.siteOrder, title, body, ref: o.ref);
     unawaited(store.writeSiteOrders(siteOrders));
     notifyListeners();
   }
 
+  /// Achat au point de vente : le client est venu, le vendeur lui remet sa commande.
+  /// Le matériel remis sort du stock du point de vente.
+  Future<void> handOverSiteOrder(SiteOrder o) async {
+    if (!o.type.isPurchase || !o.open) return;
+    onSiteOrderStatus(o, OrderStatus.closed);
+    if (o.type.isEquipment) {
+      for (final e in equipment) {
+        if (e.id == o.type.itemCode) e.quantity = (e.quantity - o.type.qty).clamp(0, 1 << 30);
+      }
+      await store.writeEquipment(equipment);
+    }
+    await _enqueue('handover', {'ref': o.ref, 'kind': o.type.serverJson()['kind'], 'item': o.type.itemCode, 'qty': o.type.qty},
+        id: 'handover-${o.ref}');
+  }
+
   /// Démonstration : fait avancer une commande du site d'une étape, ou en reçoit une nouvelle.
   void simulateSiteOrder() {
     const path = [OrderStatus.received, OrderStatus.assigned, OrderStatus.prepared, OrderStatus.onTheWay, OrderStatus.delivered];
-    final open = siteOrdersOpen.where((o) => o.step >= 0 && o.step < 4).toList();
+    final open = siteOrdersOpen.where((o) => o.type.isDelivery && o.step >= 0 && o.step < 4).toList();
     final turn = _siteDemo++;
     if (open.isNotEmpty && turn.isOdd) {
       final o = open.last;

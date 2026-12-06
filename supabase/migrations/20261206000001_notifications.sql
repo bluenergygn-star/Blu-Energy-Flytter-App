@@ -88,6 +88,22 @@ end $$;
 create or replace function public.format_label(f bottle_format) returns text
 language sql immutable as $$ select case f when 'kg6' then '6 kg' else '12 kg' end $$;
 
+-- « Livraison de gaz », « Achat de gaz », « Livraison de matériel », « Achat de matériel »
+create or replace function public.order_type_label(p_kind text, p_mode text) returns text
+language sql immutable as $$
+  select case when p_mode = 'achat' then 'Achat' else 'Livraison' end
+         || ' de ' || case when p_kind = 'materiel' then 'matériel' else 'gaz' end
+$$;
+
+-- Ce qui est commandé : « Recharge 12 kg », « Gaz 6 kg », « Détendeur × 2 »
+create or replace function public.order_what(p_kind text, p_mode text, p_format bottle_format,
+                                             p_item_name text, p_qty integer) returns text
+language sql immutable as $$
+  select case when p_kind = 'materiel'
+              then coalesce(p_item_name, 'Matériel') || case when coalesce(p_qty, 1) > 1 then ' × ' || p_qty else '' end
+              else case when p_mode = 'achat' then 'Gaz ' else 'Recharge ' end || format_label(p_format) end
+$$;
+
 revoke execute on function public.notify_profile(uuid, text, text, text, text, boolean) from public, anon, authenticated;
 revoke execute on function public.notify_site_vendors(uuid, text, text, text, text) from public, anon, authenticated;
 
@@ -103,14 +119,23 @@ declare
   v_who text;
   v_area text;
   v_open text[] := array['affectee', 'preparee', 'en_route'];
+  v_what text := order_what(new.kind, new.mode, new.format, new.item_name, new.item_qty);
 begin
   select profile_id into v_client from customers where id = new.customer_id;
 
   if tg_op = 'INSERT' then
     -- commande prise par WhatsApp ou téléphone : le client de l'app est prévenu
-    perform notify_profile(v_client, 'orderConfirmed', 'Commande confirmée',
-      'Votre commande ' || new.ref || ' (' || format_label(new.format) || ') est bien reçue. Un livreur va vous être affecté.',
-      new.ref);
+    if new.kind = 'gaz' and new.mode = 'livraison' then
+      perform notify_profile(v_client, 'orderConfirmed', 'Commande confirmée',
+        'Votre commande ' || new.ref || ' (' || format_label(new.format) || ') est bien reçue. Un livreur va vous être affecté.',
+        new.ref);
+    else
+      perform notify_profile(v_client, 'orderConfirmed', 'Commande confirmée',
+        order_type_label(new.kind, new.mode) || ' ' || new.ref || ' (' || v_what || ') bien reçue. '
+        || case when new.mode = 'achat' then 'Nous vous prévenons dès qu''elle est prête à retirer.'
+                else 'Un livreur va vous être affecté.' end,
+        new.ref);
+    end if;
     return new;
   end if;
 
@@ -121,7 +146,9 @@ begin
       select coalesce(a.area, new.address_text, 'adresse à confirmer') into v_area
         from (select 1) x left join addresses a on a.id = new.address_id;
       perform notify_profile(new.driver_id, 'courseAssigned', 'Nouvelle course',
-        new.ref || ' · ' || v_who || ' (' || v_area || ')' || coalesce(', créneau ' || new.slot, ''), new.ref);
+        new.ref || ' · ' || v_who || ' (' || v_area || ')' || coalesce(', créneau ' || new.slot, '')
+        || case when new.kind = 'materiel' then ' · ' || order_type_label(new.kind, new.mode) || ' : ' || v_what else '' end,
+        new.ref);
     end if;
     if old.driver_id is not null and old.status::text = any (v_open) then
       perform notify_profile(old.driver_id, 'courseCancelled', 'Course retirée',
@@ -135,6 +162,12 @@ begin
     if v_status = 'affectee' then
       perform notify_profile(v_client, 'orderAssigned', 'Livreur affecté',
         coalesce(v_driver_name, 'Un livreur') || ' va préparer votre commande ' || new.ref || '.', new.ref);
+    elsif v_status = 'preparee' and new.mode = 'achat' then
+      perform notify_profile(v_client, 'orderPrepared', 'Commande prête à retirer',
+        v_what || ' vous attend au point de vente. Présentez le numéro ' || new.ref || '.', new.ref);
+    elsif v_status = 'preparee' and new.kind = 'materiel' then
+      perform notify_profile(v_client, 'orderPrepared', 'Matériel préparé',
+        v_what || ' est prêt à partir.', new.ref);
     elsif v_status = 'preparee' then
       perform notify_profile(v_client, 'orderPrepared', 'Bouteille préparée',
         'Votre ' || format_label(new.format) || coalesce(' (' || new.bottle_serial || ')', '') || ' est prête à partir.', new.ref);
@@ -144,6 +177,12 @@ begin
     elsif v_status = 'livree' then
       perform notify_profile(v_client, 'orderDelivered', 'Livraison effectuée',
         'Bouteille pesée : ' || coalesce(replace(new.weighed_kg::text, '.', ','), '?') || ' kg. Scannez la collerette pour confirmer.', new.ref);
+    elsif v_status = 'cloturee' and new.mode = 'achat' then
+      perform notify_profile(v_client, 'orderClosed', 'Merci !',
+        v_what || ' remis. Votre reçu vous est envoyé par WhatsApp.', new.ref);
+    elsif v_status = 'cloturee' and new.kind = 'materiel' then
+      perform notify_profile(v_client, 'orderClosed', 'Matériel livré',
+        v_what || ' livré. Votre reçu vous est envoyé par WhatsApp.', new.ref);
     elsif v_status = 'cloturee' then
       perform notify_profile(v_client, 'orderClosed', 'Merci !',
         'Livraison de ' || new.ref || ' confirmée. Votre reçu vous est envoyé par WhatsApp.', new.ref);

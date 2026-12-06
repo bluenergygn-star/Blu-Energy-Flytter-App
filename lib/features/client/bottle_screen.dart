@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/mock_data.dart';
+import 'refills_screen.dart';
 import 'report_screen.dart';
 
 /// Ma bouteille (QR, requalification, dernier poids) + compte et sécurité.
@@ -60,6 +61,16 @@ class BottleScreen extends StatelessWidget {
           ),
         ),
       ]),
+      const SizedBox(height: 10),
+      BeCard(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RefillsScreen())),
+        child: const Row(children: [
+          IconBubble(Icons.autorenew),
+          SizedBox(width: 12),
+          Expanded(child: Text('Mes recharges · demander et historique', style: TextStyle(fontSize: 15))),
+          Icon(Icons.chevron_right, color: BE.faint),
+        ]),
+      ),
       const SizedBox(height: 10),
       BeCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),

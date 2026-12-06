@@ -212,6 +212,44 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
+-- Achat au point de vente : le vendeur remet la commande au client.
+-- Le matériel remis sort du stock du point de vente ; le paiement est encaissé au retrait.
+-- Pour du gaz, la bouteille reste scannée et enregistrée par la vente au comptoir
+-- (vendor_record_sale) : ici on ne fait que clore la commande, sans toucher au stock de bouteilles.
+-- ---------------------------------------------------------------------
+create or replace function public.vendor_hand_over(p_ref text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_me profiles;
+  v_order orders;
+begin
+  select * into v_me from profiles where auth_user_id = auth.uid() and active;
+  if v_me.id is null or v_me.role <> 'vendeur' or v_me.site_id is null then
+    raise exception 'Réservé aux comptes vendeur rattachés à un site' using errcode = '42501';
+  end if;
+  select * into v_order from orders where ref = p_ref and site_id = v_me.site_id for update;
+  if v_order.id is null then return jsonb_build_object('ok', false, 'message', 'Commande inconnue sur ce site'); end if;
+  if v_order.mode <> 'achat' then
+    return jsonb_build_object('ok', false, 'message', 'Cette commande est une livraison : le livreur la remet au client');
+  end if;
+  if v_order.status = 'cloturee' then return jsonb_build_object('ok', true, 'duplicate', true); end if;
+  if v_order.status::text in ('echec', 'annulee') then
+    return jsonb_build_object('ok', false, 'message', 'Commande ' || v_order.status::text || ' : rien à remettre');
+  end if;
+
+  if v_order.kind = 'materiel' then
+    update equipment set quantity = greatest(0, quantity - v_order.item_qty), updated_at = now()
+     where site_id = v_me.site_id and code = v_order.item_code;
+    insert into payments (order_id, method, amount, kind, collected_by, site_id)
+    values (v_order.id, v_order.payment, v_order.amount, 'accessoire', v_me.id, v_me.site_id);
+  end if;
+  update orders set status = 'cloturee', paid = true, receipt_sent = true,
+                    delivered_at = coalesce(delivered_at, now()), closed_at = now()
+   where id = v_order.id;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------------------------------------------------------------------
 -- Point d'entrée unique de la file hors ligne de l'application.
 -- p_type : 'sale' | 'restock' | 'order' | 'delivery' ; p_id : clé d'idempotence.
 -- Retour : {ok: bool, message?: text}. Un refus métier (ok=false) n'est pas
@@ -228,6 +266,11 @@ declare
   v_bottle text;
   v_empty text;
   v_site uuid;
+  v_kind text;
+  v_mode text;
+  v_qty integer;
+  v_amount integer;
+  v_item_name text;
 begin
   select * into v_me from profiles where auth_user_id = auth.uid() and active;
   if v_me.id is null then raise exception 'Compte inconnu ou désactivé' using errcode = '42501'; end if;
@@ -235,7 +278,7 @@ begin
   -- Un numéro = une seule catégorie : chaque envoi doit venir du bon type de compte
   if (p_type = 'order' and v_me.role <> 'client')
      or (p_type = 'delivery' and v_me.role <> 'livreur')
-     or (p_type in ('sale', 'restock', 'hours') and v_me.role <> 'vendeur') then
+     or (p_type in ('sale', 'restock', 'hours', 'handover') and v_me.role <> 'vendeur') then
     return jsonb_build_object('ok', false,
       'message', 'Ce compte (' || v_me.role || ') ne peut pas faire cette opération');
   end if;
@@ -293,6 +336,10 @@ begin
   elsif p_type = 'hours' then
     return vendor_set_hours(p->>'open', p->>'close');
 
+  -- Achat au point de vente : remise de la commande au client {ref}
+  elsif p_type = 'handover' then
+    return vendor_hand_over(p->>'ref');
+
   -- ===== Client : commande préparée (éventuellement hors ligne) =========
   elsif p_type = 'order' then
     if exists (select 1 from orders where client_ref = p_id) then
@@ -300,12 +347,39 @@ begin
                                 'ref', (select ref from orders where client_ref = p_id));
     end if;
     v_customer := coalesce(current_customer_id(), upsert_customer(coalesce(v_me.phone, p->>'phone'), v_me.full_name));
-    select * into v_price from prices where format = to_format(p->>'format');
+    -- Type : achat ou livraison, de gaz ou de matériel à remplacer (livraison de gaz par défaut)
+    v_kind := case when p->>'kind' = 'materiel' then 'materiel' else 'gaz' end;
+    v_mode := case when p->>'mode' = 'achat' then 'achat' else 'livraison' end;
+    if nullif(p->>'site', '') is not null then
+      select id into v_site from sites where code = p->>'site';
+      if v_site is null then return jsonb_build_object('ok', false, 'message', 'Point de vente inconnu'); end if;
+    end if;
+    if v_mode = 'achat' and v_site is null then
+      return jsonb_build_object('ok', false, 'message', 'Achat : choisissez le point de vente où vous passerez');
+    end if;
+    select * into v_price from prices where format = coalesce(to_format(p->>'format'), 'kg12');
+    if v_kind = 'materiel' then
+      -- Le prix du matériel est celui du point de vente (ou le moins cher du réseau pour une livraison)
+      v_qty := greatest(1, least(coalesce((p->>'qty')::integer, 1), 20));
+      select * into v_eq from equipment
+       where code = p->>'item' and kind = 'accessoire' and unit_price is not null
+         and (v_site is null or site_id = v_site)
+       order by unit_price limit 1;
+      if v_eq.id is null then
+        return jsonb_build_object('ok', false, 'message', 'Matériel inconnu ou indisponible dans ce point de vente');
+      end if;
+      v_amount := v_eq.unit_price * v_qty;
+      v_item_name := coalesce(nullif(p->>'itemName', ''), v_eq.name);
+    else
+      v_qty := 1;
+      v_amount := v_price.refill_price;
+    end if;
     insert into orders (client_ref, customer_id, address_text, landmark, channel, format, slot, payment,
-                        amount, created_by, created_at)
-    values (p_id, v_customer, p->>'address', p->>'landmark', 'app', to_format(p->>'format'), p->>'slot',
-            to_payment(p->>'payment'), v_price.refill_price, v_me.id,
-            coalesce((p->>'createdAt')::timestamptz, now()))
+                        amount, created_by, created_at, kind, mode, item_code, item_name, item_qty, site_id)
+    values (p_id, v_customer, p->>'address', p->>'landmark', 'app', coalesce(to_format(p->>'format'), 'kg12'),
+            p->>'slot', to_payment(p->>'payment'), v_amount, v_me.id,
+            coalesce((p->>'createdAt')::timestamptz, now()),
+            v_kind, v_mode, case when v_kind = 'materiel' then v_eq.code end, v_item_name, v_qty, v_site)
     returning * into v_order;
     return jsonb_build_object('ok', true, 'ref', v_order.ref, 'order_id', v_order.id);
 
@@ -320,6 +394,20 @@ begin
     end if;
     if v_order.status in ('livree', 'cloturee') then
       return jsonb_build_object('ok', true, 'duplicate', true);
+    end if;
+    -- Matériel : pas de bouteille ni de pesée, la commande est close à la remise
+    if v_order.kind = 'materiel' then
+      if v_order.site_id is not null then
+        update equipment set quantity = greatest(0, quantity - v_order.item_qty), updated_at = now()
+         where site_id = v_order.site_id and code = v_order.item_code;
+      end if;
+      update orders set status = 'cloturee', paid = true, receipt_sent = true,
+                        delivered_at = coalesce((p->>'at')::timestamptz, now()), closed_at = now()
+       where id = v_order.id;
+      insert into payments (order_id, method, amount, kind, collected_by, site_id)
+      values (v_order.id, coalesce(to_payment(p->>'payment'), v_order.payment), v_order.amount,
+              'accessoire', v_me.id, v_order.site_id);
+      return jsonb_build_object('ok', true);
     end if;
     -- Blocage volontaire : le poids est obligatoire
     if nullif(p->>'weight', '') is null then
@@ -414,10 +502,12 @@ begin
         'client_since', c.created_at,
         'client_orders', (select count(*) from orders x where x.customer_id = c.id),
         'area', coalesce(a.area, o.address_text), 'landmark', coalesce(a.landmark, o.landmark),
-        'note', c.notes, 'bottle', o.bottle_serial) order by o.slot nulls last, o.created_at), '[]')
+        'note', c.notes, 'bottle', o.bottle_serial,
+        'kind', o.kind, 'mode', o.mode, 'item_code', o.item_code, 'item_name', o.item_name,
+        'item_qty', o.item_qty) order by o.slot nulls last, o.created_at), '[]')
       from orders o join customers c on c.id = o.customer_id
       left join addresses a on a.id = o.address_id
-      where o.driver_id = v_me.id and o.status in ('affectee', 'preparee', 'en_route')));
+      where o.driver_id = v_me.id and o.mode = 'livraison' and o.status in ('affectee', 'preparee', 'en_route')));
   elsif v_me.role = 'client' then
     v_res := v_res || jsonb_build_object(
       'orders', (select coalesce(jsonb_agg(to_jsonb(o) order by o.created_at desc), '[]')
@@ -431,6 +521,7 @@ end $$;
 -- Ces fonctions exigent un utilisateur connecté
 revoke execute on function public.vendor_record_sale(jsonb) from public, anon;
 revoke execute on function public.vendor_receive_restock(jsonb) from public, anon;
+revoke execute on function public.vendor_hand_over(text) from public, anon;
 revoke execute on function public.app_sync(text, text, jsonb) from public, anon;
 revoke execute on function public.device_heartbeat(boolean, integer, text, text) from public, anon;
 revoke execute on function public.my_workspace() from public, anon;
@@ -438,6 +529,7 @@ revoke execute on function public.stock_add(uuid, bottle_format, integer, intege
 revoke execute on function public.upsert_customer(text, text) from public, anon, authenticated;
 grant execute on function public.vendor_record_sale(jsonb) to authenticated;
 grant execute on function public.vendor_receive_restock(jsonb) to authenticated;
+grant execute on function public.vendor_hand_over(text) to authenticated;
 grant execute on function public.app_sync(text, text, jsonb) to authenticated;
 grant execute on function public.device_heartbeat(boolean, integer, text, text) to authenticated;
 grant execute on function public.my_workspace() to authenticated;

@@ -103,6 +103,7 @@ class ApiClient {
       'confirm' => '/orders/confirm',
       'restock' => '/vendor/restocks',
       'hours' => '/vendor/hours',
+      'handover' => '/vendor/handover',
       'delivery' => '/driver/deliveries',
       _ => '/sync',
     };

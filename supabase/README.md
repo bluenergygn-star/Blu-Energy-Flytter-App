@@ -6,7 +6,7 @@ Une seule base pour l'application mobile (client, livreur, vendeur), WhatsApp, l
 
 ## 1. Créer le schéma
 
-> Le plus simple : coller **`installation_complete.sql`** dans le SQL Editor et lancer. Ce fichier contient les 8 migrations ci-dessous et peut être rejoué sans risque : sur une base vide il installe tout, sur une base déjà installée il garde les données et ajoute ce qui manque (aucune erreur « already exists »). Les 8 fichiers séparés servent seulement à la CLI Supabase.
+> Le plus simple : coller **`installation_complete.sql`** dans le SQL Editor et lancer. Ce fichier contient les 9 migrations ci-dessous et peut être rejoué sans risque : sur une base vide il installe tout, sur une base déjà installée il garde les données et ajoute ce qui manque (aucune erreur « already exists »). Les 9 fichiers séparés servent seulement à la CLI Supabase.
 
 Dans Supabase → **SQL Editor**, exécuter dans l'ordre (copier-coller le contenu de chaque fichier, puis **Run**) :
 
@@ -18,7 +18,8 @@ Dans Supabase → **SQL Editor**, exécuter dans l'ordre (copier-coller le conte
 6. `migrations/20261207000002_confirm_delivery.sql` : le client scanne sa bouteille à la réception
 7. `migrations/20261208000001_one_role_per_phone.sql` : un numéro de téléphone = une seule catégorie (client, livreur ou vendeur)
 8. `migrations/20261208000002_site_hours.sql` : heures d'ouverture des points de vente, réglées par le vendeur (statut Ouvert / Fermé automatique)
-9. `seed.sql` : données de démonstration (facultatif ; les heures sont recalées sur l'heure d'exécution)
+9. `migrations/20261208000003_refill_history.sql` : historique des recharges du client (`my_orders` complet)
+10. `seed.sql` : données de démonstration (facultatif ; les heures sont recalées sur l'heure d'exécution)
 
 Avec la CLI Supabase, ces commandes font la même chose :
 
@@ -87,7 +88,8 @@ Règles inscrites dans la base :
 | `mark_notifications_read(p_ids)` | marque des notifications comme lues (toutes si vide) |
 | `cancel_order(p_ref)` | annulation d'une commande, possible tant que la bouteille n'est pas préparée |
 | `confirm_delivery(p_ref, p_bottle)` | le client confirme la livraison en scannant la bouteille reçue ; refusée et signalée si ce n'est pas celle de sa commande |
-| `my_orders()` | état de mes commandes (statut, bouteille préparée, poids, livreur) |
+| `my_orders()` | mes commandes (statut, type, article, point de vente, bouteille préparée, poids, livreur, adresse, créneau, paiement, montant) |
+| `vendor_hand_over(p_ref)` | achat au point de vente : le vendeur remet la commande au client (aussi via `app_sync('handover', …)`) |
 | `vendor_orders(p_since)` | commandes de clients rattachées au site du vendeur (client, adresse, livreur, statut), 200 au plus |
 
 Le dossier `test/` contient le script qui a servi à vérifier ces fonctions sur PostgreSQL 16 (vente, doublon, bouteille déjà vendue ou bloquée, consigne, réassort, livraison refusée sans poids, cloisonnement par rôle).
@@ -150,3 +152,16 @@ Le vendeur règle l'heure d'ouverture et l'heure de fermeture de son point de ve
 - Le téléphone recalcule le statut chaque minute à partir des heures : l'ouverture et la fermeture arrivent d'elles-mêmes, même hors ligne.
 
 Test : `test/test_site_hours.sql` (29 contrôles). Ordre : `00_supabase_stub`, migrations 1 à 8, seed, puis le test.
+
+## Achat ou livraison, de gaz ou de matériel à remplacer
+
+Chaque commande a un **type**, visible du client, du vendeur et du livreur : `orders.kind` (`gaz` ou `materiel`) × `orders.mode` (`livraison` par un livreur, ou `achat` au point de vente, où le client vient retirer). Quatre libellés : « Livraison de gaz », « Achat de gaz », « Livraison de matériel », « Achat de matériel ». Une commande sans type reste une livraison de gaz.
+- `orders.item_code`, `item_name`, `item_qty` : le matériel commandé (détendeur, tuyau, joint…), repris de `equipment`. Le prix vient toujours du serveur (`equipment.unit_price`), jamais du téléphone.
+- Un achat porte son point de vente (`orders.site_id`) : seul le vendeur de ce site le voit et le remet. Il n'a pas de livreur.
+- `app_sync('order', …)` reçoit `kind`, `mode`, `item`, `itemName`, `qty`, `site` (code du point de vente) ; il refuse un achat sans point de vente, un point de vente ou un matériel inconnu.
+- Livraison de matériel : le livreur envoie `app_sync('delivery', …)` avec `kind: 'materiel'`, sans poids ni bouteille ; la commande est close directement et le paiement `accessoire` encaissé.
+- Achat : `vendor_hand_over` clôt la commande, encaisse le matériel (paiement `accessoire`) et le retire du stock du point de vente. Pour du gaz, la bouteille reste enregistrée par la vente au comptoir (`vendor_record_sale`) : la remise ne touche ni au stock de bouteilles ni aux paiements, pour ne pas compter la vente deux fois.
+- Seule la livraison de gaz exige un poids constaté (`delivered_needs_weight`).
+- Notifications : le texte porte le type (« Commande prête à retirer », « Matériel livré », « Nouvelle commande · Achat de matériel »…). Celles des livraisons de gaz sont inchangées.
+
+Test : `test/test_order_types.sql` (42 contrôles). Ordre : `00_supabase_stub`, migrations 1 à 9, seed, puis le test.

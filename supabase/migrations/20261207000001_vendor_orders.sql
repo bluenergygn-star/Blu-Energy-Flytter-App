@@ -129,7 +129,8 @@ begin
                coalesce(a.landmark, o.landmark) as landmark,
                d.full_name as driver,
                o.bottle_serial as bottle, o.weighed_kg,
-               o.created_at, o.delivered_at
+               o.created_at, o.delivered_at,
+               o.kind, o.mode, o.item_code, o.item_name, o.item_qty
           from orders o
           join customers c on c.id = o.customer_id
           left join addresses a on a.id = o.address_id
@@ -154,15 +155,25 @@ declare
   v_status text := new.status::text;
   v_who text;
   v_driver text;
+  v_label text := order_type_label(new.kind, new.mode);
+  v_what text := order_what(new.kind, new.mode, new.format, new.item_name, new.item_qty);
 begin
   if new.site_id is null then return new; end if;
   select coalesce(full_name, 'Client') into v_who from customers where id = new.customer_id;
   select full_name into v_driver from profiles where id = new.driver_id;
 
   if tg_op = 'INSERT' or old.site_id is distinct from new.site_id then
-    perform notify_site_vendors(new.site_id, 'siteOrder', 'Nouvelle commande',
-      new.ref || ' : ' || v_who || ', ' || format_label(new.format) || coalesce(', créneau ' || new.slot, '') || '.',
-      new.ref);
+    if new.kind = 'gaz' and new.mode = 'livraison' then
+      perform notify_site_vendors(new.site_id, 'siteOrder', 'Nouvelle commande',
+        new.ref || ' : ' || v_who || ', ' || format_label(new.format) || coalesce(', créneau ' || new.slot, '') || '.',
+        new.ref);
+    else
+      perform notify_site_vendors(new.site_id, 'siteOrder', 'Nouvelle commande · ' || v_label,
+        new.ref || ' : ' || v_who || ', ' || v_what
+        || case when new.mode = 'achat' then ', passe la retirer' else '' end
+        || coalesce(', ' || case when new.mode = 'achat' then 'vers ' else 'créneau ' end || new.slot, '') || '.',
+        new.ref);
+    end if;
     return new;
   end if;
 
@@ -170,6 +181,9 @@ begin
     if v_status = 'affectee' then
       perform notify_site_vendors(new.site_id, 'siteOrder', 'Livreur affecté',
         new.ref || ' : ' || coalesce(v_driver, 'un livreur') || ' prend la commande de ' || v_who || '.', new.ref);
+    elsif v_status = 'preparee' and new.mode = 'achat' then
+      perform notify_site_vendors(new.site_id, 'siteOrder', 'Commande à retirer',
+        new.ref || ' : ' || v_what || ' attend ' || v_who || ' au point de vente.', new.ref);
     elsif v_status = 'preparee' then
       perform notify_site_vendors(new.site_id, 'siteOrder', 'Commande préparée',
         new.ref || ' : la bouteille ' || format_label(new.format) || ' de ' || v_who || ' est prête.', new.ref);
@@ -179,6 +193,9 @@ begin
     elsif v_status = 'livree' then
       perform notify_site_vendors(new.site_id, 'siteOrder', 'Commande livrée',
         new.ref || ' : ' || v_who || ' est livré(e).', new.ref);
+    elsif v_status = 'cloturee' and new.kind = 'materiel' and new.mode = 'livraison' then
+      perform notify_site_vendors(new.site_id, 'siteOrder', 'Matériel livré',
+        new.ref || ' : ' || v_what || ' remis à ' || v_who || '.', new.ref);
     elsif v_status = 'echec' then
       perform notify_site_vendors(new.site_id, 'siteOrder', 'Livraison non aboutie',
         new.ref || ' : la livraison chez ' || v_who || ' n''a pas abouti.', new.ref);

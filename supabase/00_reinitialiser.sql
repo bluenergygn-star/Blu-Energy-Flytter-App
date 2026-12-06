@@ -35,7 +35,8 @@ drop function if exists public.app_sync(text, text, jsonb), public.vendor_record
   public.confirm_delivery(text, text), public.my_orders(), public.profiles_guard_phone(),
   public.profiles_detach_customer(), public.customers_normalize_phone(), public.hour_label(time),
   public.parse_hour_label(text), public.sites_sync_hours(), public.vendor_set_hours(text, text),
-  public.public_sites() cascade;
+  public.public_sites(), public.vendor_hand_over(text), public.order_type_label(text, text),
+  public.order_what(text, text, bottle_format, text, integer) cascade;
 
 drop type if exists public.user_role, public.bottle_format, public.bottle_status, public.site_kind,
   public.order_channel, public.order_status, public.payment_method, public.sale_type,

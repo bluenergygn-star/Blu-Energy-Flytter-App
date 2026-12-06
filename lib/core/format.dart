@@ -32,6 +32,8 @@ const _months = [
 
 String dayMonth(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 
+String dayMonthYear(DateTime d) => '${dayMonth(d)} ${d.year}';
+
 String kg(double v) {
   final s = v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
   return '${s.replaceAll('.', ',')} kg';
