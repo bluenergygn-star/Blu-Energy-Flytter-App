@@ -9,6 +9,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import 'clients_screen.dart';
 import 'day_summary_screen.dart';
+import 'hours_screen.dart';
 import 'sale_screens.dart';
 import 'sales_screen.dart';
 import 'site_orders_screen.dart';
@@ -41,6 +42,24 @@ class _VendorShellState extends State<VendorShell> {
       const ClientsScreen(),
       ProfileScreen(extra: [
         const SizedBox(height: 12),
+        BeCard(
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const HoursScreen())),
+          child: Row(children: [
+            const IconBubble(Icons.schedule),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Horaires d\'ouverture', style: TextStyle(fontSize: 15)),
+                Text(
+                    '${AppScope.of(context).site.opens} – ${AppScope.of(context).site.closes} · ${AppScope.of(context).site.open ? 'Ouvert' : 'Fermé'}',
+                    style: const TextStyle(color: BE.muted, fontSize: 12.5)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, color: BE.faint),
+          ]),
+        ),
+        const SizedBox(height: 10),
         BeCard(
           onTap: () => Navigator.of(context)
               .push(MaterialPageRoute(builder: (_) => const DaySummaryScreen())),

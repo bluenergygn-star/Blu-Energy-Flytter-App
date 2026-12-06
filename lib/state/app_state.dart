@@ -88,6 +88,7 @@ class AppState extends ChangeNotifier {
     if (session?.role == Role.vendor && siteOrders.isEmpty && api.isDemo) {
       siteOrders = MockData.siteOrders();
     }
+    applyStoredHours();
 
     if (session != null) {
       notifications = store.readNotifications(session!.phone);
@@ -110,6 +111,7 @@ class AppState extends ChangeNotifier {
         pullNotifications();
         refreshSiteOrders();
         refreshOrders();
+        refreshSites();
       }
     });
     // Nouvel essai régulier : le réseau peut revenir sans changer d'interface.
@@ -118,8 +120,11 @@ class AppState extends ChangeNotifier {
       pullNotifications();
       refreshSiteOrders();
       refreshOrders();
+      refreshSites();
+      _refreshOpenStatus();
     });
     notifyListeners();
+    unawaited(refreshSites());
     unawaited(flush());
     unawaited(pullNotifications());
     unawaited(refreshSiteOrders());
@@ -735,6 +740,80 @@ class AppState extends ChangeNotifier {
       if (c != current && c.status != 'done' && c.status != 'failed') return c;
     }
     return null;
+  }
+
+
+  // ================= HORAIRES D'OUVERTURE ============================
+  String _openSig = '';
+
+  String _openSignature() => depots.map((d) => '${d.id}:${d.open ? 1 : 0}').join(',');
+
+  /// Appelé chaque minute : l'ouverture ou la fermeture arrive d'elle-même, à l'heure réglée.
+  void _refreshOpenStatus() {
+    final sig = _openSignature();
+    if (sig != _openSig) {
+      _openSig = sig;
+      notifyListeners();
+    }
+  }
+
+  /// Remet les horaires réglés par les vendeurs sur les dépôts (démonstration, ou avant la réponse du serveur).
+  void applyStoredHours() {
+    final saved = store.readSiteHours();
+    depots = [
+      for (final d in depots)
+        saved[d.id] == null ? d : d.copyWith(opensMin: saved[d.id]![0], closesMin: saved[d.id]![1]),
+    ];
+    _openSig = _openSignature();
+  }
+
+  /// Le vendeur règle ses heures d'ouverture et de fermeture : le statut Ouvert / Fermé de son
+  /// point de vente suit ces heures, pour lui comme pour les clients. Retourne false si les heures
+  /// sont identiques.
+  Future<bool> setSiteHours(int opensMin, int closesMin) async {
+    if (opensMin == closesMin) return false;
+    depots = [
+      for (final d in depots)
+        d.id == siteId ? d.copyWith(opensMin: opensMin, closesMin: closesMin) : d,
+    ];
+    final saved = store.readSiteHours()..[siteId] = [opensMin, closesMin];
+    await store.writeSiteHours(saved);
+    _openSig = _openSignature();
+    notifyListeners();
+    await _enqueue('hours', {'site': siteId, 'open': Depot.clock(opensMin), 'close': Depot.clock(closesMin)},
+        id: newId('hours'));
+    return true;
+  }
+
+  /// Horaires et statut des points de vente tels que le serveur les connaît (changés par un vendeur
+  /// ou le dashboard). Un réglage en attente d'envoi sur ce téléphone reste prioritaire.
+  Future<void> refreshSites() async {
+    if (api.isDemo || !online) return;
+    try {
+      final list = await api.fetchSites();
+      if (list == null) return;
+      final pendingMine = queue.any((a) => a.type == 'hours');
+      depots = [
+        for (final d in depots)
+          () {
+            final j = list.where((x) => x['code'] == d.id).firstOrNull;
+            if (j == null) return d;
+            final o = Depot.parseClock(j['opens']), c = Depot.parseClock(j['closes']);
+            final keepHours = pendingMine && d.id == siteId;
+            return d.copyWith(
+              opensMin: keepHours ? null : o,
+              closesMin: keepHours ? null : c,
+              forceClosed: j['is_open'] is bool ? !(j['is_open'] as bool) : null,
+              stock6: (j['full_6'] as num?)?.toInt(),
+              stock12: (j['full_12'] as num?)?.toInt(),
+            );
+          }(),
+      ];
+      _openSig = _openSignature();
+      notifyListeners();
+    } catch (_) {
+      // réseau instable : on réessaiera
+    }
   }
 
   // ================= ESPACE VENDEUR ==================================

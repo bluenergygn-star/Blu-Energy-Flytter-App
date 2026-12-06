@@ -242,7 +242,7 @@ class DepotDetailScreen extends StatelessWidget {
             style: const TextStyle(color: BE.muted)),
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
-          StatusChip(d.open ? 'Ouvert · ferme à ${d.closes}' : 'Fermé', tone: d.open ? ChipTone.green : ChipTone.red),
+          StatusChip(d.open ? 'Ouvert · ferme à ${d.closes}' : (d.forceClosed ? 'Fermé' : 'Fermé · ouvre à ${d.opens}'), tone: d.open ? ChipTone.green : ChipTone.red),
           StatusChip(d.isRelay ? 'Point relais' : 'Dépôt blue energy'),
         ]),
         const SizedBox(height: 14),

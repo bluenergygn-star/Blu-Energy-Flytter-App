@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import 'hours_screen.dart';
 import 'site_orders_screen.dart';
 import 'vendor_shell.dart';
 
@@ -82,6 +83,21 @@ class VendorHomeScreen extends StatelessWidget {
                     _stat(gnfShort(app.revenueToday), 'GNF'),
                     _stat('${app.emptiesToday}', 'vides repris'),
                   ]),
+                  const SizedBox(height: 10),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => const HoursScreen())),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      StatusChip(openLabel(app.site),
+                          tone: app.site.open ? ChipTone.green : ChipTone.red),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.edit_outlined, size: 15, color: Color(0xFFAEB6C2)),
+                      const SizedBox(width: 3),
+                      const Text('Horaires',
+                          style: TextStyle(color: Color(0xFFAEB6C2), fontSize: 12.5)),
+                    ]),
+                  ),
                   const SizedBox(height: 14),
                   FilledButton.icon(
                     onPressed: () => startSaleFlow(context),
