@@ -77,3 +77,4 @@ lib/
 - Icône de l'application : `assets/images/logo.png` (par exemple avec le paquet `flutter_launcher_icons`).
 - Vérifier le poids de l'APK (`flutter build apk --split-per-abi`, objectif < 15 Mo).
 "# Blu-Energy-Flytter-App" 
+"# Blu-Energy-Flytter-App" 
