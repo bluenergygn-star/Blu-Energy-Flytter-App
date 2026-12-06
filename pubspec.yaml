@@ -1,0 +1,49 @@
+name: blue_energy
+description: "Application mobile blue energy : espaces client, livreur et vendeur (Blue Energy SARL)."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  # Stockage local (mode hors ligne : ventes, commandes, file d'envoi)
+  shared_preferences: ^2.3.2
+  # Détection du réseau pour la synchronisation automatique
+  connectivity_plus: ^6.1.0
+  # Scan des QR de collerette (caméra)
+  mobile_scanner: ^6.0.2
+  # Appels à l'API du back-office
+  http: ^1.2.2
+  flutter_local_notifications: ^22.3.3
+  pdf: ^3.12.0
+  printing: ^5.14.3
+  barcode: ^2.2.9
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  # Génère l'icône de l'application (logo blue energy) : dart run flutter_launcher_icons
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+
+# Icône affichée sur le téléphone (écran d'accueil, liste des applications)
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  image_path: "assets/icon/icon.png"
+  min_sdk_android: 21
+  adaptive_icon_background: "#0B4EBF"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+
+# `pdf` impose archive < 4.1 ; les versions récentes d'`image` demandent un archive plus récent.
+dependency_overrides:
+  image: 4.5.4

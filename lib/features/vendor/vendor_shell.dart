@@ -1,0 +1,95 @@
+import 'package:flutter/material.dart';
+
+import '../../common/profile_screen.dart';
+import '../../common/scanner_screen.dart';
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import 'clients_screen.dart';
+import 'day_summary_screen.dart';
+import 'sale_screens.dart';
+import 'sales_screen.dart';
+import 'site_orders_screen.dart';
+import 'stock_screen.dart';
+import 'vendor_home_screen.dart';
+
+/// Espace vendeur : comptoir d'un dépôt ou d'un point relais.
+class VendorShell extends StatefulWidget {
+  const VendorShell({super.key});
+  @override
+  State<VendorShell> createState() => _VendorShellState();
+}
+
+class _VendorShellState extends State<VendorShell> {
+  int _index = 0;
+
+  void _go(int i) => setState(() => _index = i);
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      VendorHomeScreen(
+          onOpenStock: () => _go(3),
+          onOpenSales: () => _go(2),
+          onOpenOrders: () => _go(1),
+          onOpenClients: () => _go(4)),
+      const SiteOrdersScreen(),
+      const SalesScreen(),
+      const StockScreen(),
+      const ClientsScreen(),
+      ProfileScreen(extra: [
+        const SizedBox(height: 12),
+        BeCard(
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const DaySummaryScreen())),
+          child: const Row(children: [
+            IconBubble(Icons.receipt_long_outlined),
+            SizedBox(width: 12),
+            Expanded(child: Text('Bilan du jour et clôture', style: TextStyle(fontSize: 15))),
+            Icon(Icons.chevron_right, color: BE.faint),
+          ]),
+        ),
+      ]),
+    ];
+    return Scaffold(
+      body: IndexedStack(index: _index, children: pages),
+      bottomNavigationBar: ScanNavBar(
+        items: const [
+          Icons.home_outlined,
+          Icons.local_shipping_outlined,
+          Icons.receipt_long_outlined,
+          Icons.inventory_2_outlined,
+          Icons.people_outline,
+          Icons.person_outline,
+        ],
+        index: _index,
+        onTap: _go,
+        onScan: () => startSaleFlow(context),
+      ),
+    );
+  }
+}
+
+/// Parcours de vente : scan de la bouteille → type et paiement → enregistrement.
+Future<void> startSaleFlow(BuildContext context) async {
+  final app = AppScope.read(context);
+  final code = await ScannerScreen.open(
+    context,
+    title: 'Scanner une vente',
+    hint: 'Scannez le QR de la collerette de la bouteille vendue',
+    validator: app.checkSaleBottle,
+  );
+  if (code == null || !context.mounted) return;
+  final sale = await Navigator.of(context)
+      .push<Sale>(MaterialPageRoute<Sale>(builder: (_) => SaleFormScreen(bottleCode: code)));
+  if (sale == null || !context.mounted) return;
+  final again = await Navigator.of(context)
+      .push<bool>(MaterialPageRoute<bool>(builder: (_) => SaleRecordedScreen(sale: sale)));
+  if (again == true && context.mounted) {
+    await startSaleFlow(context);
+  }
+}
+
+String saleSubtitle(Sale sale) => '${sale.type.label} · ${sale.payment.label} · ${hhmm(sale.scannedAt)}';

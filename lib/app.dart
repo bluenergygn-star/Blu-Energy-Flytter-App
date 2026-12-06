@@ -1,0 +1,86 @@
+import 'package:flutter/material.dart';
+
+import 'common/notification_overlay.dart';
+import 'core/theme.dart';
+import 'data/models.dart';
+import 'features/auth/login_screen.dart';
+import 'features/client/client_shell.dart';
+import 'features/driver/driver_shell.dart';
+import 'features/intro/onboarding_screen.dart';
+import 'features/intro/splash_screen.dart';
+import 'features/vendor/vendor_shell.dart';
+import 'state/app_state.dart';
+
+/// Permet à la bannière de notification d'ouvrir le centre de notifications.
+final _navigatorKey = GlobalKey<NavigatorState>();
+
+class BlueEnergyApp extends StatelessWidget {
+  const BlueEnergyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'blue energy',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      navigatorKey: _navigatorKey,
+      builder: (context, child) => NotificationOverlay(
+        navigatorKey: _navigatorKey,
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: const RootGate(),
+    );
+  }
+}
+
+/// Enchaînement au lancement :
+///  1. écran de départ blue energy (à chaque ouverture)
+///  2. présentation (uniquement la première fois)
+///  3. connexion, ou directement l'espace du compte déjà connecté.
+///
+/// Une seule application : l'espace affiché dépend du rôle du compte,
+/// décidé par le serveur à la connexion.
+class RootGate extends StatefulWidget {
+  const RootGate({super.key});
+
+  @override
+  State<RootGate> createState() => _RootGateState();
+}
+
+class _RootGateState extends State<RootGate> {
+  bool _splashDone = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final s = app.session;
+
+    final Widget screen;
+    if (!_splashDone) {
+      screen = SplashScreen(
+        key: const ValueKey('splash'),
+        onDone: () {
+          if (mounted) setState(() => _splashDone = true);
+        },
+      );
+    } else if (s == null && !app.onboardingDone) {
+      screen = OnboardingScreen(
+        key: const ValueKey('onboarding'),
+        onFinish: app.completeOnboarding,
+      );
+    } else if (s == null) {
+      screen = const LoginScreen(key: ValueKey('login'));
+    } else {
+      screen = switch (s.role) {
+        Role.client => const ClientShell(key: ValueKey('client')),
+        Role.driver => const DriverShell(key: ValueKey('driver')),
+        Role.vendor => const VendorShell(key: ValueKey('vendor')),
+      };
+    }
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 450),
+      child: screen,
+    );
+  }
+}

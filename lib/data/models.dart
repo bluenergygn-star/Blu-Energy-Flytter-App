@@ -1,0 +1,851 @@
+/// Modèles de données de l'application blue energy.
+/// Les mêmes objets circulent entre l'application, le back-office et le dashboard.
+library;
+
+enum Role { client, driver, vendor }
+
+/// Catégorie d'un compte telle que la renvoie le serveur (noms français de la base
+/// ou noms de l'application). Seules les trois catégories de l'application sont admises :
+/// le personnel du dashboard (admin, dispatch…) n'a pas d'espace dans l'application.
+Role? roleFromServer(Object? name) => switch (name) {
+      'client' => Role.client,
+      'driver' || 'livreur' => Role.driver,
+      'vendor' || 'vendeur' => Role.vendor,
+      _ => null,
+    };
+
+extension RoleLabel on Role {
+  String get label => switch (this) {
+        Role.client => 'Client',
+        Role.driver => 'Livreur',
+        Role.vendor => 'Vendeur',
+      };
+}
+
+enum BottleFormat { kg6, kg12 }
+
+extension BottleFormatX on BottleFormat {
+  String get label => this == BottleFormat.kg6 ? '6 kg' : '12,5 kg';
+  double get weight => this == BottleFormat.kg6 ? 6.0 : 12.5;
+
+  /// Prix homologué de la recharge (échange).
+  int get price => this == BottleFormat.kg6 ? 72000 : 143500;
+
+  /// Consigne d'une première bouteille (compte distinct).
+  int get deposit => this == BottleFormat.kg6 ? 150000 : 250000;
+  String get code => this == BottleFormat.kg6 ? '06K' : '12K';
+
+  static BottleFormat fromCode(String c) =>
+      c == '06K' ? BottleFormat.kg6 : BottleFormat.kg12;
+}
+
+enum PaymentMethod { orangeMoney, momo, cash, wallet }
+
+extension PaymentLabel on PaymentMethod {
+  String get label => switch (this) {
+        PaymentMethod.orangeMoney => 'Orange Money',
+        PaymentMethod.momo => 'MTN MoMo',
+        PaymentMethod.cash => 'Espèces',
+        PaymentMethod.wallet => 'Portefeuille gaz',
+      };
+  static PaymentMethod fromName(String n) =>
+      PaymentMethod.values.firstWhere((p) => p.name == n,
+          orElse: () => PaymentMethod.cash);
+}
+
+/// Statut d'envoi vers le back-office (mode hors ligne).
+enum SyncStatus { pending, synced, rejected }
+
+class UserSession {
+  final String phone;
+  final String name;
+  final Role role;
+  final String token;
+
+  /// Pour un vendeur : site (dépôt ou point relais) qu'il tient.
+  final String? siteId;
+
+  const UserSession({
+    required this.phone,
+    required this.name,
+    required this.role,
+    required this.token,
+    this.siteId,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'phone': phone,
+        'name': name,
+        'role': role.name,
+        'token': token,
+        'siteId': siteId,
+      };
+
+  /// Une catégorie inconnue n'est jamais remplacée par « client » : on refuse la session.
+  factory UserSession.fromJson(Map<String, dynamic> j) {
+    final role = roleFromServer(j['role']);
+    if (role == null) throw FormatException('Catégorie de compte inconnue : ${j['role']}');
+    return UserSession(
+      phone: j['phone'] as String,
+      name: j['name'] as String,
+      role: role,
+      token: j['token'] as String,
+      siteId: (j['siteId'] ?? j['site_id']) as String?,
+    );
+  }
+}
+
+class Depot {
+  final String id;
+  final String name;
+  final bool isRelay;
+  final String address;
+  final double distanceKm;
+  final int stock6;
+  final int stock12;
+  final String closes;
+  final bool open;
+
+  /// Position relative sur la carte stylisée (0..1).
+  final double mapX;
+  final double mapY;
+
+  const Depot({
+    required this.id,
+    required this.name,
+    required this.isRelay,
+    required this.address,
+    required this.distanceKm,
+    required this.stock6,
+    required this.stock12,
+    required this.closes,
+    required this.open,
+    required this.mapX,
+    required this.mapY,
+  });
+
+  Depot copyWith({int? stock6, int? stock12}) => Depot(
+        id: id,
+        name: name,
+        isRelay: isRelay,
+        address: address,
+        distanceKm: distanceKm,
+        stock6: stock6 ?? this.stock6,
+        stock12: stock12 ?? this.stock12,
+        closes: closes,
+        open: open,
+        mapX: mapX,
+        mapY: mapY,
+      );
+}
+
+enum OrderStatus { received, assigned, prepared, onTheWay, delivered, closed, failed, cancelled }
+
+extension OrderStatusLabel on OrderStatus {
+  /// Tant que la bouteille n'est pas préparée, le client peut annuler.
+  bool get cancellable => this == OrderStatus.received || this == OrderStatus.assigned;
+
+  String get label => switch (this) {
+        OrderStatus.cancelled => 'Annulée',
+        OrderStatus.received => 'Reçue',
+        OrderStatus.assigned => 'Affectée',
+        OrderStatus.prepared => 'Préparée',
+        OrderStatus.onTheWay => 'En route',
+        OrderStatus.delivered => 'Livrée',
+        OrderStatus.closed => 'Clôturée',
+        OrderStatus.failed => 'Échec',
+      };
+}
+
+/// Statut du back-office (recue, affectee, preparee, en_route, livree…) vers celui de l'application.
+OrderStatus orderStatusFromServer(String? s) => switch (s) {
+      'affectee' => OrderStatus.assigned,
+      'preparee' => OrderStatus.prepared,
+      'en_route' => OrderStatus.onTheWay,
+      'livree' => OrderStatus.delivered,
+      'cloturee' => OrderStatus.closed,
+      'echec' => OrderStatus.failed,
+      'annulee' => OrderStatus.cancelled,
+      _ => OrderStatus.received,
+    };
+
+/// Résultat du scan de la bouteille reçue, comparée à celle préparée pour la commande.
+enum BottleCheck {
+  /// Même numéro de série que la bouteille préparée.
+  match,
+
+  /// Autre bouteille que celle de la commande.
+  mismatch,
+
+  /// Le numéro de la bouteille préparée n'est pas (encore) connu du téléphone.
+  unknown,
+
+  /// Ce n'est pas une collerette blue energy.
+  invalid,
+}
+
+class GasOrder {
+  final String ref;
+  final BottleFormat format;
+  final String address;
+  final String landmark;
+  final String slot;
+  final PaymentMethod payment;
+  final DateTime createdAt;
+  OrderStatus status;
+  SyncStatus sync;
+  String? driverName;
+  String? bottleCode;
+  double? weighed;
+
+  /// Bouteille scannée par le client à la réception (null tant qu'il n'a pas scanné).
+  String? scannedBottle;
+
+  GasOrder({
+    required this.ref,
+    required this.format,
+    required this.address,
+    required this.landmark,
+    required this.slot,
+    required this.payment,
+    required this.createdAt,
+    this.status = OrderStatus.received,
+    this.sync = SyncStatus.pending,
+    this.driverName,
+    this.bottleCode,
+    this.weighed,
+    this.scannedBottle,
+  });
+
+  int get total => format.price;
+
+  Map<String, dynamic> toJson() => {
+        'ref': ref,
+        'format': format.name,
+        'address': address,
+        'landmark': landmark,
+        'slot': slot,
+        'payment': payment.name,
+        'createdAt': createdAt.toIso8601String(),
+        'status': status.name,
+        'sync': sync.name,
+        'driverName': driverName,
+        'bottleCode': bottleCode,
+        'weighed': weighed,
+        'scannedBottle': scannedBottle,
+      };
+
+  factory GasOrder.fromJson(Map<String, dynamic> j) => GasOrder(
+        ref: j['ref'] as String,
+        format: BottleFormat.values.byName(j['format'] as String),
+        address: j['address'] as String,
+        landmark: j['landmark'] as String,
+        slot: j['slot'] as String,
+        payment: PaymentLabel.fromName(j['payment'] as String),
+        createdAt: DateTime.parse(j['createdAt'] as String),
+        status: OrderStatus.values.byName(j['status'] as String),
+        sync: SyncStatus.values.byName(j['sync'] as String),
+        driverName: j['driverName'] as String?,
+        bottleCode: j['bottleCode'] as String?,
+        weighed: (j['weighed'] as num?)?.toDouble(),
+        scannedBottle: j['scannedBottle'] as String?,
+      );
+}
+
+/// Course affectée à un livreur depuis le dashboard.
+class Course {
+  final String ref;
+  final String clientName;
+  final String clientSince;
+  final int clientOrders;
+  final String area;
+  final String landmark;
+  final String note;
+  final BottleFormat format;
+  final String slot;
+  final PaymentMethod payment;
+  String status; // 'ready' | 'toPrepare' | 'inProgress' | 'done' | 'failed'
+  String? bottleCode;
+  double? weight;
+  Map<String, bool> safety;
+  String? returnedEmpty;
+  bool receiptSent;
+
+  /// Heure de clôture de la course (sert à dater le ticket de livraison).
+  DateTime? closedAt;
+
+  Course({
+    required this.ref,
+    required this.clientName,
+    required this.clientSince,
+    required this.clientOrders,
+    required this.area,
+    required this.landmark,
+    required this.note,
+    required this.format,
+    required this.slot,
+    required this.payment,
+    required this.status,
+    this.bottleCode,
+    this.weight,
+    Map<String, bool>? safety,
+    this.returnedEmpty,
+    this.receiptSent = false,
+  }) : safety = safety ?? {'Détendeur': true, 'Tuyau': true, 'Joint': true};
+
+  int get amount => format.price;
+}
+
+/// Bouteille suivie individuellement (module parc).
+class Bottle {
+  final String serial;
+  final BottleFormat format;
+  final String requalified;
+  final String nextRequalification;
+  final double lastWeight;
+  final String lastWeightDate;
+  final List<String> history;
+
+  const Bottle({
+    required this.serial,
+    required this.format,
+    required this.requalified,
+    required this.nextRequalification,
+    required this.lastWeight,
+    required this.lastWeightDate,
+    required this.history,
+  });
+}
+
+enum SaleType { exchange, firstBottle }
+
+extension SaleTypeLabel on SaleType {
+  String get label =>
+      this == SaleType.exchange ? 'Échange' : '1re bouteille + consigne';
+}
+
+/// Vente scannée au comptoir par un vendeur. Enregistrée d'abord sur le
+/// téléphone, puis envoyée au dashboard (immédiatement ou à la reconnexion).
+class Sale {
+  final String id;
+  final String bottleCode;
+  final BottleFormat format;
+  final SaleType type;
+  final PaymentMethod payment;
+  final int amount;
+  final String? emptyReturned;
+  final String? customerPhone;
+  final String? customerName;
+  final String siteId;
+  final String vendorPhone;
+
+  /// Heure réelle du scan (conservée même si l'envoi est différé).
+  final DateTime scannedAt;
+  DateTime? syncedAt;
+  SyncStatus sync;
+  String? rejectReason;
+
+  Sale({
+    required this.id,
+    required this.bottleCode,
+    required this.format,
+    required this.type,
+    required this.payment,
+    required this.amount,
+    required this.siteId,
+    required this.vendorPhone,
+    required this.scannedAt,
+    this.emptyReturned,
+    this.customerPhone,
+    this.customerName,
+    this.syncedAt,
+    this.sync = SyncStatus.pending,
+    this.rejectReason,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'bottleCode': bottleCode,
+        'format': format.name,
+        'type': type.name,
+        'payment': payment.name,
+        'amount': amount,
+        'emptyReturned': emptyReturned,
+        'customerPhone': customerPhone,
+        'customerName': customerName,
+        'siteId': siteId,
+        'vendorPhone': vendorPhone,
+        'scannedAt': scannedAt.toIso8601String(),
+        'syncedAt': syncedAt?.toIso8601String(),
+        'sync': sync.name,
+        'rejectReason': rejectReason,
+      };
+
+  factory Sale.fromJson(Map<String, dynamic> j) => Sale(
+        id: j['id'] as String,
+        bottleCode: j['bottleCode'] as String,
+        format: BottleFormat.values.byName(j['format'] as String),
+        type: SaleType.values.byName(j['type'] as String),
+        payment: PaymentLabel.fromName(j['payment'] as String),
+        amount: (j['amount'] as num).toInt(),
+        emptyReturned: j['emptyReturned'] as String?,
+        customerPhone: j['customerPhone'] as String?,
+        customerName: j['customerName'] as String?,
+        siteId: j['siteId'] as String,
+        vendorPhone: j['vendorPhone'] as String,
+        scannedAt: DateTime.parse(j['scannedAt'] as String),
+        syncedAt: j['syncedAt'] == null
+            ? null
+            : DateTime.parse(j['syncedAt'] as String),
+        sync: SyncStatus.values.byName(j['sync'] as String),
+        rejectReason: j['rejectReason'] as String?,
+      );
+}
+
+/// Commande d'un client rattachée au site du vendeur (dépôt ou point relais).
+/// Le vendeur la suit de la réception jusqu'à la livraison ; le statut vient
+/// du dashboard.
+class SiteOrder {
+  SiteOrder({
+    required this.ref,
+    required this.clientName,
+    required this.clientPhone,
+    required this.format,
+    required this.area,
+    required this.landmark,
+    required this.slot,
+    required this.payment,
+    required this.createdAt,
+    this.status = OrderStatus.received,
+    this.driverName,
+    this.bottleCode,
+    this.weighed,
+    this.deliveredAt,
+  });
+
+  final String ref;
+  final String clientName;
+
+  /// Numéro sans indicatif (622450000).
+  final String clientPhone;
+  final BottleFormat format;
+  final String area;
+  final String landmark;
+  final String slot;
+  final PaymentMethod payment;
+  final DateTime createdAt;
+  OrderStatus status;
+  String? driverName;
+  String? bottleCode;
+  double? weighed;
+  DateTime? deliveredAt;
+
+  int get amount => format.price;
+
+  /// Commande encore à suivre (ni livrée, ni clôturée, ni annulée, ni en échec).
+  bool get open => switch (status) {
+        OrderStatus.received ||
+        OrderStatus.assigned ||
+        OrderStatus.prepared ||
+        OrderStatus.onTheWay =>
+          true,
+        _ => false,
+      };
+
+  bool get done => status == OrderStatus.delivered || status == OrderStatus.closed;
+
+  /// Rang de l'étape dans le parcours normal (0 reçue … 4 livrée), -1 si interrompue.
+  int get step => switch (status) {
+        OrderStatus.received => 0,
+        OrderStatus.assigned => 1,
+        OrderStatus.prepared => 2,
+        OrderStatus.onTheWay => 3,
+        OrderStatus.delivered || OrderStatus.closed => 4,
+        _ => -1,
+      };
+
+  Map<String, dynamic> toJson() => {
+        'ref': ref,
+        'clientName': clientName,
+        'clientPhone': clientPhone,
+        'format': format.name,
+        'area': area,
+        'landmark': landmark,
+        'slot': slot,
+        'payment': payment.name,
+        'createdAt': createdAt.toIso8601String(),
+        'status': status.name,
+        'driverName': driverName,
+        'bottleCode': bottleCode,
+        'weighed': weighed,
+        'deliveredAt': deliveredAt?.toIso8601String(),
+      };
+
+  factory SiteOrder.fromJson(Map<String, dynamic> j) => SiteOrder(
+        ref: j['ref'] as String,
+        clientName: (j['clientName'] as String?) ?? 'Client',
+        clientPhone: (j['clientPhone'] as String?) ?? '',
+        format: BottleFormat.values.asNameMap()[j['format']] ?? BottleFormat.kg12,
+        area: (j['area'] as String?) ?? '',
+        landmark: (j['landmark'] as String?) ?? '',
+        slot: (j['slot'] as String?) ?? '',
+        payment: PaymentLabel.fromName((j['payment'] as String?) ?? 'cash'),
+        createdAt: DateTime.parse(j['createdAt'] as String),
+        status: OrderStatus.values.asNameMap()[j['status']] ?? OrderStatus.received,
+        driverName: j['driverName'] as String?,
+        bottleCode: j['bottleCode'] as String?,
+        weighed: (j['weighed'] as num?)?.toDouble(),
+        deliveredAt:
+            j['deliveredAt'] == null ? null : DateTime.parse(j['deliveredAt'] as String),
+      );
+
+  /// Ligne renvoyée par la fonction `vendor_orders` du back-office
+  /// (statuts français : recue, affectee, preparee, en_route, livree…).
+  factory SiteOrder.fromServer(Map<String, dynamic> j) {
+    final fmt = (j['format'] as String?) == 'kg6' ? BottleFormat.kg6 : BottleFormat.kg12;
+    final pay = switch (j['payment'] as String?) {
+      'orange_money' || 'orangeMoney' => 'orangeMoney',
+      'momo' => 'momo',
+      'portefeuille' || 'wallet' => 'wallet',
+      _ => 'cash',
+    };
+    return SiteOrder(
+      ref: j['ref'] as String,
+      clientName: (j['client'] as String?) ?? 'Client',
+      clientPhone: (j['phone'] as String?) ?? '',
+      format: fmt,
+      area: (j['area'] as String?) ?? '',
+      landmark: (j['landmark'] as String?) ?? '',
+      slot: (j['slot'] as String?) ?? '',
+      payment: PaymentLabel.fromName(pay),
+      createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
+      status: orderStatusFromServer(j['status'] as String?),
+      driverName: j['driver'] as String?,
+      bottleCode: j['bottle'] as String?,
+      weighed: (j['weighed_kg'] as num?)?.toDouble(),
+      deliveredAt: j['delivered_at'] == null
+          ? null
+          : DateTime.parse(j['delivered_at'] as String).toLocal(),
+    );
+  }
+}
+
+/// Client d'un site : regroupe ses commandes et ses achats au comptoir
+/// (même numéro de téléphone). Calculé, jamais enregistré.
+class SiteClient {
+  SiteClient({required this.phone, required this.name});
+
+  /// Numéro sans indicatif ; clé du client.
+  final String phone;
+  String name;
+  final List<SiteOrder> orders = [];
+  final List<Sale> sales = [];
+
+  int get purchases => sales.length + orders.where((o) => o.done).length;
+
+  /// Montant total des achats (ventes acceptées + commandes livrées).
+  int get spent =>
+      sales.where((s) => s.sync != SyncStatus.rejected).fold(0, (t, s) => t + s.amount) +
+      orders.where((o) => o.done).fold(0, (t, o) => t + o.amount);
+
+  int get openOrders => orders.where((o) => o.open).length;
+
+  DateTime? get lastActivity {
+    final all = <DateTime>[
+      for (final o in orders) o.createdAt,
+      for (final s in sales) s.scannedAt,
+    ];
+    if (all.isEmpty) return null;
+    all.sort();
+    return all.last;
+  }
+}
+
+/// Stock de bouteilles d'un point de vente.
+class SiteStock {
+  int full6;
+  int full12;
+  int empty6;
+  int empty12;
+  final int capacity6;
+  final int capacity12;
+  final int threshold6;
+  final int threshold12;
+
+  /// Numéros de série des bouteilles pleines présentes au comptoir.
+  final Set<String> fullSerials;
+
+  SiteStock({
+    required this.full6,
+    required this.full12,
+    required this.empty6,
+    required this.empty12,
+    required this.capacity6,
+    required this.capacity12,
+    required this.threshold6,
+    required this.threshold12,
+    Set<String>? fullSerials,
+  }) : fullSerials = fullSerials ?? <String>{};
+
+  int full(BottleFormat f) => f == BottleFormat.kg6 ? full6 : full12;
+  int empty(BottleFormat f) => f == BottleFormat.kg6 ? empty6 : empty12;
+  int capacity(BottleFormat f) => f == BottleFormat.kg6 ? capacity6 : capacity12;
+  int threshold(BottleFormat f) =>
+      f == BottleFormat.kg6 ? threshold6 : threshold12;
+  bool low(BottleFormat f) => full(f) < threshold(f);
+
+  void addFull(BottleFormat f, int n) {
+    if (f == BottleFormat.kg6) {
+      full6 += n;
+    } else {
+      full12 += n;
+    }
+  }
+
+  void addEmpty(BottleFormat f, int n) {
+    if (f == BottleFormat.kg6) {
+      empty6 += n;
+    } else {
+      empty12 += n;
+    }
+  }
+
+  Map<String, dynamic> toJson() => {
+        'full6': full6,
+        'full12': full12,
+        'empty6': empty6,
+        'empty12': empty12,
+        'capacity6': capacity6,
+        'capacity12': capacity12,
+        'threshold6': threshold6,
+        'threshold12': threshold12,
+        'fullSerials': fullSerials.toList(),
+      };
+
+  factory SiteStock.fromJson(Map<String, dynamic> j) => SiteStock(
+        full6: j['full6'] as int,
+        full12: j['full12'] as int,
+        empty6: j['empty6'] as int,
+        empty12: j['empty12'] as int,
+        capacity6: j['capacity6'] as int,
+        capacity12: j['capacity12'] as int,
+        threshold6: j['threshold6'] as int,
+        threshold12: j['threshold12'] as int,
+        fullSerials:
+            (j['fullSerials'] as List<dynamic>).map((e) => e as String).toSet(),
+      );
+}
+
+enum EquipmentKind { fixed, accessory }
+
+/// Matériel du point de vente (balance, extincteur…) et accessoires vendus.
+class Equipment {
+  final String id;
+  final String name;
+  final String detail;
+  final EquipmentKind kind;
+  int quantity;
+  final int threshold;
+  bool ok;
+  final String icon; // clé d'icône (voir equipmentIcon)
+
+  Equipment({
+    required this.id,
+    required this.name,
+    required this.detail,
+    required this.kind,
+    required this.quantity,
+    required this.threshold,
+    required this.ok,
+    required this.icon,
+  });
+
+  bool get low => kind == EquipmentKind.accessory && quantity < threshold;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'detail': detail,
+        'kind': kind.name,
+        'quantity': quantity,
+        'threshold': threshold,
+        'ok': ok,
+        'icon': icon,
+      };
+
+  factory Equipment.fromJson(Map<String, dynamic> j) => Equipment(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        detail: j['detail'] as String,
+        kind: EquipmentKind.values.byName(j['kind'] as String),
+        quantity: j['quantity'] as int,
+        threshold: j['threshold'] as int,
+        ok: j['ok'] as bool,
+        icon: j['icon'] as String,
+      );
+}
+
+/// Réassort envoyé par un dépôt vers un point de vente.
+class Restock {
+  final String ref;
+  final String from;
+  final String driver;
+  final BottleFormat format;
+  final List<String> expected;
+  final Set<String> scanned;
+  bool closed;
+
+  Restock({
+    required this.ref,
+    required this.from,
+    required this.driver,
+    required this.format,
+    required this.expected,
+    Set<String>? scanned,
+    this.closed = false,
+  }) : scanned = scanned ?? <String>{};
+}
+
+class ChatMessage {
+  final String text;
+  final bool mine;
+  final String time;
+  final String? author;
+  const ChatMessage(this.text, {required this.mine, required this.time, this.author});
+}
+
+/// Nature d'une notification. Le nom (`name`) est aussi celui envoyé par le
+/// serveur dans la colonne `notifications.kind`.
+enum NotifKind {
+  // Client
+  orderQueued,
+  orderConfirmed,
+  orderAssigned,
+  orderPrepared,
+  orderOnTheWay,
+  orderDelivered,
+  orderClosed,
+  orderCancelled,
+  orderFailed,
+  // Livreur
+  courseAssigned,
+  courseCancelled,
+  courseDone,
+  courseFailed,
+  // Vendeur
+  saleRejected,
+  saleDone,
+  lowStock,
+  restockOnTheWay,
+  restockReceived,
+  restockRequested,
+  equipmentReported,
+  dayClosed,
+  stockGap,
+  siteOrder,
+  // Tous
+  message,
+  syncDone,
+  offline,
+  info,
+}
+
+/// Notification affichée dans le centre de notifications de l'application.
+class AppNotification {
+  AppNotification({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.body,
+    required this.at,
+    this.ref,
+    this.read = false,
+  });
+
+  /// `srv-<n>` pour une notification venue du serveur (évite les doublons).
+  final String id;
+  final NotifKind kind;
+  final String title;
+  final String body;
+  final DateTime at;
+
+  /// Commande, course, bon de réassort ou vente concerné.
+  final String? ref;
+  bool read;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'kind': kind.name,
+        'title': title,
+        'body': body,
+        'at': at.toIso8601String(),
+        'ref': ref,
+        'read': read,
+      };
+
+  factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
+        id: j['id'] as String,
+        kind: _kindByName(j['kind'] as String?),
+        title: j['title'] as String,
+        body: (j['body'] as String?) ?? '',
+        at: DateTime.parse(j['at'] as String),
+        ref: j['ref'] as String?,
+        read: j['read'] as bool? ?? false,
+      );
+
+  /// Ligne de la table `notifications` du back-office.
+  factory AppNotification.fromServer(Map<String, dynamic> j) => AppNotification(
+        id: 'srv-${j['id']}',
+        kind: _kindByName(j['kind'] as String?),
+        title: j['title'] as String,
+        body: (j['body'] as String?) ?? '',
+        at: DateTime.parse((j['created_at'] ?? j['at']) as String).toLocal(),
+        ref: j['ref'] as String?,
+        read: j['read_at'] != null,
+      );
+
+  static NotifKind _kindByName(String? n) =>
+      NotifKind.values.asNameMap()[n] ?? NotifKind.info;
+}
+
+/// Action en attente d'envoi au back-office (file hors ligne).
+class PendingAction {
+  final String id;
+  final String type; // 'sale' | 'order' | 'cancel' | 'confirm' | 'restock' | 'delivery'
+  final Map<String, dynamic> payload;
+  final DateTime createdAt;
+  int attempts;
+
+  PendingAction({
+    required this.id,
+    required this.type,
+    required this.payload,
+    required this.createdAt,
+    this.attempts = 0,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'type': type,
+        'payload': payload,
+        'createdAt': createdAt.toIso8601String(),
+        'attempts': attempts,
+      };
+
+  factory PendingAction.fromJson(Map<String, dynamic> j) => PendingAction(
+        id: j['id'] as String,
+        type: j['type'] as String,
+        payload: Map<String, dynamic>.from(j['payload'] as Map),
+        createdAt: DateTime.parse(j['createdAt'] as String),
+        attempts: (j['attempts'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// Code de bouteille attendu : BLU-12K-004587 ou BLU-06K-001377.
+final bottleCodeRegExp = RegExp(r'^BLU-(06K|12K)-\d{6}$');
+
+BottleFormat? formatFromCode(String code) {
+  final m = bottleCodeRegExp.firstMatch(code.trim().toUpperCase());
+  if (m == null) return null;
+  return BottleFormatX.fromCode(m.group(1)!);
+}
