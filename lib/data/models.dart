@@ -103,8 +103,14 @@ class Depot {
   final double distanceKm;
   final int stock6;
   final int stock12;
-  final String closes;
-  final bool open;
+
+  /// Horaires d'ouverture, en minutes depuis minuit. Le statut Ouvert / Fermé en découle :
+  /// le vendeur règle ses heures, personne ne bascule le statut à la main.
+  final int opensMin;
+  final int closesMin;
+
+  /// Fermeture exceptionnelle décidée par le dashboard (le point reste fermé malgré ses heures).
+  final bool forceClosed;
 
   /// Position relative sur la carte stylisée (0..1).
   final double mapX;
@@ -118,13 +124,47 @@ class Depot {
     required this.distanceKm,
     required this.stock6,
     required this.stock12,
-    required this.closes,
-    required this.open,
+    required this.opensMin,
+    required this.closesMin,
+    this.forceClosed = false,
     required this.mapX,
     required this.mapY,
   });
 
-  Depot copyWith({int? stock6, int? stock12}) => Depot(
+  /// « 7h », « 20h30 »
+  static String hourLabel(int minutes) {
+    final h = minutes ~/ 60, m = minutes % 60;
+    return m == 0 ? '${h}h' : '${h}h${m.toString().padLeft(2, '0')}';
+  }
+
+  /// « 07:00 », format échangé avec le serveur.
+  static String clock(int minutes) =>
+      '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
+
+  /// Lit « 07:00 » ou « 07:00:00 ».
+  static int? parseClock(Object? v) {
+    final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch('$v');
+    if (m == null) return null;
+    final h = int.parse(m.group(1)!), mi = int.parse(m.group(2)!);
+    return h > 23 || mi > 59 ? null : h * 60 + mi;
+  }
+
+  String get opens => hourLabel(opensMin);
+  String get closes => hourLabel(closesMin);
+
+  /// Ouvert à cet instant : dans les heures d'ouverture (la nuit est permise : 20h → 2h)
+  /// et pas fermé exceptionnellement.
+  bool isOpenAt(DateTime now) {
+    if (forceClosed) return false;
+    final m = now.hour * 60 + now.minute;
+    return opensMin < closesMin
+        ? m >= opensMin && m < closesMin
+        : m >= opensMin || m < closesMin;
+  }
+
+  bool get open => isOpenAt(DateTime.now());
+
+  Depot copyWith({int? stock6, int? stock12, int? opensMin, int? closesMin, bool? forceClosed}) => Depot(
         id: id,
         name: name,
         isRelay: isRelay,
@@ -132,8 +172,9 @@ class Depot {
         distanceKm: distanceKm,
         stock6: stock6 ?? this.stock6,
         stock12: stock12 ?? this.stock12,
-        closes: closes,
-        open: open,
+        opensMin: opensMin ?? this.opensMin,
+        closesMin: closesMin ?? this.closesMin,
+        forceClosed: forceClosed ?? this.forceClosed,
         mapX: mapX,
         mapY: mapY,
       );

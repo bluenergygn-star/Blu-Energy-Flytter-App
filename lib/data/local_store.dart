@@ -22,6 +22,7 @@ class LocalStore {
   static const _kEquipment = 'vendor_equipment';
   static const _kOrders = 'client_orders';
   static const _kSiteOrders = 'vendor_site_orders';
+  static const _kSiteHours = 'site_hours';
 
   // Session ------------------------------------------------------------
   UserSession? readSession() {
@@ -82,6 +83,20 @@ class LocalStore {
   List<SiteOrder> readSiteOrders() => _readList(_kSiteOrders, SiteOrder.fromJson);
   Future<void> writeSiteOrders(List<SiteOrder> o) =>
       _writeList(_kSiteOrders, o.map((x) => x.toJson()).toList());
+
+  // Horaires d'ouverture réglés par les vendeurs : {idSite: [ouverture, fermeture]} en minutes
+  Map<String, List<int>> readSiteHours() {
+    final raw = _prefs.getString(_kSiteHours);
+    if (raw == null) return {};
+    try {
+      return (jsonDecode(raw) as Map<String, dynamic>)
+          .map((k, v) => MapEntry(k, (v as List).map((e) => e as int).toList()));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> writeSiteHours(Map<String, List<int>> h) => _prefs.setString(_kSiteHours, jsonEncode(h));
 
   // Notifications : une liste par numéro de téléphone ----------------------
   List<AppNotification> readNotifications(String owner) =>

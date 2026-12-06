@@ -102,6 +102,7 @@ class ApiClient {
       'cancel' => '/orders/cancel',
       'confirm' => '/orders/confirm',
       'restock' => '/vendor/restocks',
+      'hours' => '/vendor/hours',
       'delivery' => '/driver/deliveries',
       _ => '/sync',
     };
@@ -121,6 +122,16 @@ class ApiClient {
     }
     if (r.statusCode >= 300) throw ApiException('Serveur indisponible');
     return null;
+  }
+
+  /// Points de vente avec leurs horaires et leur statut (RPC `public_sites`, sans connexion).
+  /// En démonstration : null.
+  Future<List<Map<String, dynamic>>?> fetchSites() async {
+    if (isDemo) return null;
+    final r = await http.get(_u('/sites'), headers: _headers).timeout(const Duration(seconds: 15));
+    if (r.statusCode >= 300) return null;
+    final j = jsonDecode(r.body);
+    return j is List ? j.whereType<Map<String, dynamic>>().toList() : null;
   }
 
   /// Notifications créées par le back-office pour ce compte (RPC `my_notifications`),
