@@ -1,0 +1,277 @@
+import 'models.dart';
+
+/// Données de démonstration, reprises des maquettes 2026.
+/// Elles seront remplacées par les réponses de l'API du back-office.
+class MockData {
+  static const depots = <Depot>[
+    Depot(
+        id: 'kipe',
+        name: 'Dépôt Kipé',
+        isRelay: false,
+        address: 'Kipé, près du rond-point',
+        distanceKm: 1.2,
+        stock6: 24,
+        stock12: 40,
+        closes: '20h',
+        open: true,
+        mapX: .22,
+        mapY: .30),
+    Depot(
+        id: 'taouyah',
+        name: 'Relais Taouyah',
+        isRelay: true,
+        address: 'Taouyah, après la mosquée',
+        distanceKm: 2.4,
+        stock6: 12,
+        stock12: 4,
+        closes: '21h',
+        open: true,
+        mapX: .70,
+        mapY: .22),
+    Depot(
+        id: 'kaloum',
+        name: 'Dépôt Kaloum',
+        isRelay: false,
+        address: 'Rue KA-020, face à la station',
+        distanceKm: 4.1,
+        stock6: 30,
+        stock12: 52,
+        closes: '19h',
+        open: true,
+        mapX: .30,
+        mapY: .72),
+    Depot(
+        id: 'lambanyi',
+        name: 'Relais Lambanyi',
+        isRelay: true,
+        address: 'Lambanyi, carrefour',
+        distanceKm: 4.6,
+        stock6: 0,
+        stock12: 18,
+        closes: '20h',
+        open: true,
+        mapX: .62,
+        mapY: .62),
+    Depot(
+        id: 'matoto',
+        name: 'Dépôt Matoto',
+        isRelay: false,
+        address: 'Matoto marché',
+        distanceKm: 5.8,
+        stock6: 41,
+        stock12: 63,
+        closes: '20h',
+        open: true,
+        mapX: .85,
+        mapY: .45),
+    Depot(
+        id: 'nongo',
+        name: 'Relais Nongo',
+        isRelay: true,
+        address: 'Nongo, école primaire',
+        distanceKm: 6.3,
+        stock6: 8,
+        stock12: 15,
+        closes: '21h',
+        open: false,
+        mapX: .12,
+        mapY: .52),
+  ];
+
+  static const myBottle = Bottle(
+    serial: 'BLU-12K-004587',
+    format: BottleFormat.kg12,
+    requalified: '03/2024',
+    nextRequalification: '03/2034',
+    lastWeight: 12.5,
+    lastWeightDate: '2 nov.',
+    history: [
+      'Livrée chez vous · 12,5 kg|2 nov.',
+      'Remplissage|31 oct.',
+      'Contrôle dépôt|30 oct.',
+    ],
+  );
+
+  static List<Course> courses() => [
+        Course(
+          ref: 'BLU-0412',
+          clientName: 'Aïssatou Bah',
+          clientSince: '8 mois',
+          clientOrders: 11,
+          area: 'Kipé',
+          landmark: 'Près de la pharmacie Aïcha · portail vert, deuxième maison à droite',
+          note: 'Merci d\'appeler en arrivant, la sonnette ne marche pas.',
+          format: BottleFormat.kg12,
+          slot: '14h – 16h',
+          payment: PaymentMethod.orangeMoney,
+          status: 'ready',
+        ),
+        Course(
+          ref: 'BLU-0415',
+          clientName: 'Ibrahima Sow',
+          clientSince: '3 mois',
+          clientOrders: 4,
+          area: 'Ratoma',
+          landmark: 'Derrière la boulangerie, portail noir',
+          note: '',
+          format: BottleFormat.kg6,
+          slot: '14h – 16h',
+          payment: PaymentMethod.cash,
+          status: 'toPrepare',
+        ),
+        Course(
+          ref: 'BLU-0419',
+          clientName: 'Restaurant Le Damier',
+          clientSince: '1 an',
+          clientOrders: 52,
+          area: 'Kaloum',
+          landmark: 'Rue KA-014, entrée de service',
+          note: 'Livrer par l\'arrière, 3 bouteilles.',
+          format: BottleFormat.kg12,
+          slot: '16h – 18h',
+          payment: PaymentMethod.momo,
+          status: 'toPrepare',
+        ),
+      ];
+
+  /// Point de vente du vendeur de démonstration.
+  static SiteStock vendorStock() => SiteStock(
+        full6: 12,
+        full12: 4,
+        empty6: 9,
+        empty12: 16,
+        capacity6: 25,
+        capacity12: 28,
+        threshold6: 5,
+        threshold12: 6,
+        fullSerials: {
+          for (var i = 0; i < 12; i++) 'BLU-06K-0013${(70 + i).toString()}',
+          'BLU-12K-004812',
+          'BLU-12K-004790',
+          'BLU-12K-004655',
+          'BLU-12K-004700',
+        },
+      );
+
+  static List<Equipment> vendorEquipment() => [
+        Equipment(
+            id: 'balance',
+            name: 'Balance de pesée',
+            detail: 'étalonnée le 10/10/2026',
+            kind: EquipmentKind.fixed,
+            quantity: 1,
+            threshold: 1,
+            ok: true,
+            icon: 'scale'),
+        Equipment(
+            id: 'extincteur',
+            name: 'Extincteur',
+            detail: 'contrôle avant 01/2027',
+            kind: EquipmentKind.fixed,
+            quantity: 1,
+            threshold: 1,
+            ok: true,
+            icon: 'shield'),
+        Equipment(
+            id: 'presentoir',
+            name: 'Présentoir et cage',
+            detail: 'cadenas posé',
+            kind: EquipmentKind.fixed,
+            quantity: 1,
+            threshold: 1,
+            ok: true,
+            icon: 'store'),
+        Equipment(
+            id: 'detendeur',
+            name: 'Détendeurs',
+            detail: 'seuil : 4',
+            kind: EquipmentKind.accessory,
+            quantity: 8,
+            threshold: 4,
+            ok: true,
+            icon: 'build'),
+        Equipment(
+            id: 'tuyau',
+            name: 'Tuyaux 1,5 m',
+            detail: 'seuil : 5',
+            kind: EquipmentKind.accessory,
+            quantity: 3,
+            threshold: 5,
+            ok: true,
+            icon: 'tag'),
+        Equipment(
+            id: 'joint',
+            name: 'Joints',
+            detail: 'paquet de 10 · seuil : 20',
+            kind: EquipmentKind.accessory,
+            quantity: 40,
+            threshold: 20,
+            ok: true,
+            icon: 'tag'),
+      ];
+
+  static Restock vendorRestock() => Restock(
+        ref: 'R-0187',
+        from: 'Dépôt Kipé',
+        driver: 'Alpha Bangoura · tricycle 21',
+        format: BottleFormat.kg12,
+        expected: [
+          for (var i = 0; i < 20; i++)
+            'BLU-12K-0049${(i + 1).toString().padLeft(2, '0')}',
+        ],
+      );
+
+  static List<Sale> vendorSalesSeed(String siteId, String phone) {
+    final now = DateTime.now();
+    DateTime at(int h, int m) => DateTime(now.year, now.month, now.day, h, m);
+    return [
+      Sale(
+          id: 'seed-1',
+          bottleCode: 'BLU-12K-004601',
+          format: BottleFormat.kg12,
+          type: SaleType.exchange,
+          payment: PaymentMethod.momo,
+          amount: 143500,
+          siteId: siteId,
+          vendorPhone: phone,
+          scannedAt: at(9, 12),
+          syncedAt: at(9, 12),
+          sync: SyncStatus.synced),
+      Sale(
+          id: 'seed-2',
+          bottleCode: 'BLU-06K-001302',
+          format: BottleFormat.kg6,
+          type: SaleType.exchange,
+          payment: PaymentMethod.cash,
+          amount: 72000,
+          siteId: siteId,
+          vendorPhone: phone,
+          scannedAt: at(10, 58),
+          syncedAt: at(10, 58),
+          sync: SyncStatus.synced),
+    ];
+  }
+
+  static const supportChat = <ChatMessage>[
+    ChatMessage('Bonjour Aïssatou. Que souhaitez-vous ?', mine: false, time: '13:55'),
+    ChatMessage(
+        'Bonjour, je voudrais livrer ma prochaine commande chez ma sœur à Taouyah.',
+        mine: true,
+        time: '13:56'),
+    ChatMessage(
+        'C\'est noté. Quel est le repère ? Le livreur enregistrera le point GPS sur place.',
+        mine: false,
+        time: '13:57',
+        author: 'Fatou, conseillère'),
+    ChatMessage('Après la mosquée de Taouyah, portail bleu.', mine: true, time: '13:58'),
+  ];
+
+  static const driverChat = <ChatMessage>[
+    ChatMessage(
+        'Bonjour, je suis à la pharmacie Aïcha. Le portail vert, c\'est à gauche ou à droite ?',
+        mine: false,
+        time: '14:21'),
+    ChatMessage('À droite, deuxième maison. J\'arrive au portail.', mine: true, time: '14:22'),
+    ChatMessage('D\'accord, je prépare la balance pour la pesée.', mine: false, time: '14:22'),
+  ];
+}

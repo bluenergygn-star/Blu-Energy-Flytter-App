@@ -1,0 +1,30 @@
+name: blue_energy
+description: "Application mobile blue energy : espaces client, livreur et vendeur (Blue Energy SARL)."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  # Stockage local (mode hors ligne : ventes, commandes, file d'envoi)
+  shared_preferences: ^2.3.2
+  # Détection du réseau pour la synchronisation automatique
+  connectivity_plus: ^6.1.0
+  # Scan des QR de collerette (caméra)
+  mobile_scanner: ^6.0.2
+  # Appels à l'API du back-office
+  http: ^1.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/

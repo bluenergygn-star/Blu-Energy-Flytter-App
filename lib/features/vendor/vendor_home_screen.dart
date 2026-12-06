@@ -1,0 +1,225 @@
+import 'package:flutter/material.dart';
+
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import 'vendor_shell.dart';
+
+class VendorHomeScreen extends StatelessWidget {
+  const VendorHomeScreen({super.key, required this.onOpenStock, required this.onOpenSales});
+  final VoidCallback onOpenStock;
+  final VoidCallback onOpenSales;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final s = app.session!;
+    final today = app.salesToday;
+    final st = app.stock;
+    final lowFormats = BottleFormat.values.where(st.low).toList();
+    final lowAccessories = app.equipment.where((e) => e.low).toList();
+
+    return SafeArea(
+      bottom: false,
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
+        // En-tête sombre
+        ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Container(
+            color: BE.dark,
+            child: Stack(children: [
+              Positioned(
+                right: -70,
+                top: -70,
+                child: Container(
+                  width: 220,
+                  height: 220,
+                  decoration: const BoxDecoration(color: BE.blueDeep, shape: BoxShape.circle),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Avatar(s.name, size: 40, bg: BE.blue, fg: Colors.white),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(app.site.name,
+                            style: const TextStyle(color: Color(0xFFAEB6C2), fontSize: 12.5)),
+                        Text(s.name,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500)),
+                      ]),
+                    ),
+                    const SyncBadge(onDark: true),
+                  ]),
+                  const SizedBox(height: 14),
+                  const Text('Mon comptoir',
+                      style: TextStyle(
+                          color: Colors.white, fontSize: 32, fontWeight: FontWeight.w500, letterSpacing: -.5)),
+                  const SizedBox(height: 4),
+                  Wrap(spacing: 16, children: [
+                    _stat('${today.length}', 'ventes'),
+                    _stat(gnfShort(app.revenueToday), 'GNF'),
+                    _stat('${app.emptiesToday}', 'vides repris'),
+                  ]),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () => startSaleFlow(context),
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: const Text('Scanner une vente'),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+        if (!app.online && app.pendingSales > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: BeCard(
+              onTap: onOpenSales,
+              color: BE.orangeLight,
+              borderColor: const Color(0xFFFBE3B8),
+              padding: const EdgeInsets.all(12),
+              child: Row(children: [
+                const Icon(Icons.wifi_off, color: BE.orange),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                      '${app.pendingSales} vente(s) gardée(s) sur le téléphone. Elles partiront seules au retour du réseau.',
+                      style: const TextStyle(color: Color(0xFF8A5300), fontSize: 13)),
+                ),
+              ]),
+            ),
+          ),
+        SectionTitle('Stock en boutique', action: 'Détails', onAction: onOpenStock),
+        Row(children: [
+          for (final f in BottleFormat.values) ...[
+            Expanded(
+              child: BeCard(
+                onTap: onOpenStock,
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Pleines ${f.label}', style: const TextStyle(color: BE.muted, fontSize: 13)),
+                  Text('${st.full(f)}',
+                      style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w500,
+                          color: st.low(f) ? BE.red : BE.text)),
+                  const SizedBox(height: 6),
+                  ThinBar(st.full(f) / st.capacity(f), color: st.low(f) ? BE.red : BE.blue),
+                ]),
+              ),
+            ),
+            if (f == BottleFormat.kg6) const SizedBox(width: 10),
+          ],
+        ]),
+        for (final f in lowFormats)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: _alert('${f.label} sous le seuil de ${st.threshold(f)} · demandez un réassort'),
+          ),
+        for (final e in lowAccessories)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: _alert('${e.name} : ${e.quantity} restant(s), seuil ${e.threshold}'),
+          ),
+        if (app.restock != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: BeCard(
+              onTap: onOpenStock,
+              padding: const EdgeInsets.all(12),
+              child: Row(children: [
+                const IconBubble(Icons.local_shipping_outlined),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Réassort en route', style: TextStyle(fontWeight: FontWeight.w500)),
+                    Text(
+                        '${app.restock!.from} · ${app.restock!.expected.length} × ${app.restock!.format.label}',
+                        style: const TextStyle(color: BE.muted, fontSize: 12.5)),
+                  ]),
+                ),
+                const Icon(Icons.chevron_right, color: BE.faint),
+              ]),
+            ),
+          ),
+        SectionTitle('Dernières ventes', action: 'Tout voir', onAction: onOpenSales),
+        if (today.isEmpty)
+          const BeCard(
+              child: Text('Aucune vente aujourd\'hui. Scannez la première bouteille vendue.',
+                  style: TextStyle(color: BE.muted)))
+        else
+          BeCard(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Column(children: [
+              for (var i = 0; i < today.length && i < 4; i++) ...[
+                if (i > 0) const Divider(height: 1, color: BE.border),
+                SaleTile(sale: today[i]),
+              ],
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  Widget _stat(String v, String l) => Text.rich(TextSpan(children: [
+        TextSpan(
+            text: '$v ',
+            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500)),
+        TextSpan(text: l, style: const TextStyle(color: Color(0xFFC9D0DA), fontSize: 13)),
+      ]));
+
+  Widget _alert(String text) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF8EC),
+          border: Border.all(color: const Color(0xFFFBE3B8)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(children: [
+          const Icon(Icons.warning_amber_rounded, color: BE.orange, size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(color: Color(0xFF8A5300), fontSize: 13))),
+        ]),
+      );
+}
+
+/// Ligne de vente avec son état de synchronisation.
+class SaleTile extends StatelessWidget {
+  const SaleTile({super.key, required this.sale});
+  final Sale sale;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color, bg, label) = switch (sale.sync) {
+      SyncStatus.synced => (Icons.check, BE.green, BE.greenLight, 'synchronisée'),
+      SyncStatus.pending => (Icons.cloud_off_outlined, BE.orange, BE.orangeLight, 'en attente'),
+      SyncStatus.rejected => (Icons.block, BE.red, BE.redLight, 'refusée'),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(children: [
+        IconBubble(icon, size: 36, bg: bg, fg: color),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(sale.bottleCode, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+            Text(saleSubtitle(sale), style: const TextStyle(color: BE.muted, fontSize: 12)),
+            if (sale.rejectReason != null)
+              Text(sale.rejectReason!, style: const TextStyle(color: BE.red, fontSize: 12)),
+          ]),
+        ),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(gnf(sale.amount), style: const TextStyle(fontSize: 14)),
+          Text(label, style: TextStyle(color: color, fontSize: 11.5)),
+        ]),
+      ]),
+    );
+  }
+}

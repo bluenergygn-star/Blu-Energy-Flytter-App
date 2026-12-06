@@ -1,0 +1,92 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'models.dart';
+
+/// Stockage local sur le téléphone : tout ce qui doit survivre à une coupure
+/// de réseau ou à un redémarrage (session, ventes, commandes, file d'envoi).
+class LocalStore {
+  LocalStore(this._prefs);
+
+  final SharedPreferences _prefs;
+
+  static Future<LocalStore> open() async =>
+      LocalStore(await SharedPreferences.getInstance());
+
+  static const _kSession = 'session';
+  static const _kQueue = 'pending_actions';
+  static const _kSales = 'vendor_sales';
+  static const _kStock = 'vendor_stock';
+  static const _kEquipment = 'vendor_equipment';
+  static const _kOrders = 'client_orders';
+
+  // Session ------------------------------------------------------------
+  UserSession? readSession() {
+    final s = _prefs.getString(_kSession);
+    if (s == null) return null;
+    try {
+      return UserSession.fromJson(jsonDecode(s) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> writeSession(UserSession? s) async {
+    if (s == null) {
+      await _prefs.remove(_kSession);
+    } else {
+      await _prefs.setString(_kSession, jsonEncode(s.toJson()));
+    }
+  }
+
+  // File d'envoi -------------------------------------------------------
+  List<PendingAction> readQueue() => _readList(_kQueue, PendingAction.fromJson);
+  Future<void> writeQueue(List<PendingAction> q) =>
+      _writeList(_kQueue, q.map((e) => e.toJson()).toList());
+
+  // Vendeur ------------------------------------------------------------
+  List<Sale> readSales() => _readList(_kSales, Sale.fromJson);
+  Future<void> writeSales(List<Sale> s) =>
+      _writeList(_kSales, s.map((e) => e.toJson()).toList());
+
+  SiteStock? readStock() {
+    final s = _prefs.getString(_kStock);
+    if (s == null) return null;
+    try {
+      return SiteStock.fromJson(jsonDecode(s) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> writeStock(SiteStock s) =>
+      _prefs.setString(_kStock, jsonEncode(s.toJson()));
+
+  List<Equipment> readEquipment() => _readList(_kEquipment, Equipment.fromJson);
+  Future<void> writeEquipment(List<Equipment> e) =>
+      _writeList(_kEquipment, e.map((x) => x.toJson()).toList());
+
+  // Client -------------------------------------------------------------
+  List<GasOrder> readOrders() => _readList(_kOrders, GasOrder.fromJson);
+  Future<void> writeOrders(List<GasOrder> o) =>
+      _writeList(_kOrders, o.map((x) => x.toJson()).toList());
+
+  Future<void> clearAll() => _prefs.clear();
+
+  // Outils -------------------------------------------------------------
+  List<T> _readList<T>(String key, T Function(Map<String, dynamic>) f) {
+    final s = _prefs.getString(key);
+    if (s == null) return <T>[];
+    try {
+      return (jsonDecode(s) as List<dynamic>)
+          .map((e) => f(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return <T>[];
+    }
+  }
+
+  Future<void> _writeList(String key, List<Map<String, dynamic>> data) =>
+      _prefs.setString(key, jsonEncode(data));
+}
