@@ -1,3 +1,5 @@
+import '../../core/animations.dart';
+import '../../core/design.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -28,71 +30,109 @@ class HomeScreen extends StatelessWidget {
     final s = app.session!;
     final active = app.activeOrder;
     final depots = [...app.depots]..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+    final every = app.refillEveryDays, last = app.lastRefill;
+    final level = every == null || last == null
+        ? null
+        : (1 - DateTime.now().difference(last.createdAt).inDays / every).clamp(0.0, 1.0).toDouble();
     return ListView(padding: EdgeInsets.zero, children: [
-      Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0B3F9E), BE.blue]),
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
-        ),
-        padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 10, 18, 22),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Avatar(s.name, size: 40, bg: Colors.white, fg: BE.blue),
-            const Expanded(
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.place_outlined, color: Colors.white, size: 16),
-                SizedBox(width: 4),
-                Text('Kipé, Conakry', style: TextStyle(color: Colors.white)),
-              ]),
-            ),
-            const NotificationBell(dark: true),
-          ]),
-          const SizedBox(height: 22),
-          const Row(children: [
-            BlueSymbol(size: 16, bg: Colors.white, fg: BE.blue),
-            SizedBox(width: 6),
-            Text('blue energy', style: TextStyle(color: Color(0xFFC7D6F3), fontSize: 13)),
-          ]),
-          const SizedBox(height: 6),
-          Text(tr('Votre gaz,\nlivré et pesé', 'Your gas,\ndelivered and weighed'),
-              style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w500, height: 1.1)),
-          const SizedBox(height: 12),
-          Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            _Feature(Icons.monitor_weight_outlined, tr('Pesé devant vous', 'Weighed in front of you')),
-            _Feature(Icons.shield_outlined, tr('Contrôle offert', 'Free safety check')),
-            const _Feature(Icons.schedule, '7j/7'),
-          ]),
-          const SizedBox(height: 16),
-          GestureDetector(
-            onTap: onDepots,
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: Colors.white.withAlpha(30),
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: Colors.white.withAlpha(50)),
+      Backdrop(
+        radius: const BorderRadius.vertical(bottom: Radius.circular(34)),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 10, 18, 22),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Avatar(s.name, size: 42, bg: Colors.white, fg: BE.blue),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('Bonjour,', 'Hello,'), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  Text(s.name.split(' ').first,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                ]),
               ),
-              child: Row(children: [
-                const Icon(Icons.search, color: Colors.white70),
-                const SizedBox(width: 8),
-                Text(tr('Rechercher un dépôt', 'Find a depot'), style: const TextStyle(color: Colors.white70)),
-              ]),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: Colors.white.withAlpha(30), borderRadius: BorderRadius.circular(30)),
+                child: const Row(children: [
+                  Icon(Icons.place_outlined, color: Colors.white, size: 15),
+                  SizedBox(width: 4),
+                  Text('Kipé', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+              const SizedBox(width: 6),
+              const NotificationBell(dark: true),
+            ]),
+            const SizedBox(height: 22),
+            Row(children: [
+              Expanded(
+                child: Rise(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Eyebrow(tr('Gaz domestique · Conakry', 'Home gas · Conakry'), color: const Color(0xFF9DB6E3)),
+                    const SizedBox(height: 8),
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: tr('Votre gaz,\n', 'Your gas,\n')),
+                        TextSpan(
+                            text: tr('livré et pesé.', 'delivered and weighed.'),
+                            style: serif(33, color: const Color(0xFFBBD2FF))),
+                      ]),
+                      style: const TextStyle(
+                          color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, height: 1.15),
+                    ),
+                  ]),
+                ),
+              ),
+              Floating(child: GasBottle(height: 130, label: tr('12,5 kg', '12.5 kg'), tilt: .09)),
+            ]),
+            const SizedBox(height: 14),
+            Wrap(spacing: 14, runSpacing: 6, children: [
+              _Feature(Icons.monitor_weight_outlined, tr('Pesé devant vous', 'Weighed in front of you')),
+              _Feature(Icons.shield_outlined, tr('Contrôle offert', 'Free safety check')),
+              const _Feature(Icons.schedule, '7j/7'),
+            ]),
+            const SizedBox(height: 18),
+            GestureDetector(
+              onTap: onDepots,
+              child: Container(
+                height: 50,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(30),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.white.withAlpha(50)),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.search, color: Colors.white70),
+                  const SizedBox(width: 8),
+                  Text(tr('Rechercher un dépôt', 'Find a depot'), style: const TextStyle(color: Colors.white70)),
+                ]),
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0A46AE),
-                  side: BorderSide(color: Colors.white.withAlpha(60))),
-              onPressed: () => _order(context),
-              child: Text(tr('Commander du gaz', 'Order gas')),
+            const SizedBox(height: 12),
+            Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: () => _order(context),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Row(children: [
+                    const IconBubble(Icons.local_fire_department_outlined,
+                        size: 46, bg: BE.orangeLight, fg: BE.orange),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(tr('Commander du gaz', 'Order gas'),
+                          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                    ),
+                    const IconBubble(Icons.arrow_forward, size: 46, bg: BE.blue, fg: Colors.white),
+                  ]),
+                ),
+              ),
             ),
-          ),
-        ]),
+          ]),
+        ),
       ),
       const OfflineBanner(),
       if (active != null)
@@ -136,10 +176,30 @@ class HomeScreen extends StatelessWidget {
                 ]),
               ),
             ]),
-            const SizedBox(height: 12),
+            if (level != null) ...[
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(
+                    child: Text(tr('Niveau estimé', 'Estimated level'),
+                        style: const TextStyle(color: BE.muted, fontSize: 12))),
+                Text('${(level * 100).round()} %',
+                    style: TextStyle(
+                        color: level < .4 ? BE.orange : BE.green, fontWeight: FontWeight.w800, fontSize: 12)),
+              ]),
+              const SizedBox(height: 6),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: level),
+                duration: motion(context, 900),
+                curve: Curves.easeOutCubic,
+                builder: (_, v, __) => ThinBar(v, color: level < .4 ? BE.orange : BE.green, height: 8),
+              ),
+            ],
+            const SizedBox(height: 14),
             Row(children: [
               Expanded(
                 child: FilledButton(
+                  style: FilledButton.styleFrom(
+                      backgroundColor: BE.ink, padding: const EdgeInsets.symmetric(horizontal: 10)),
                   onPressed: active != null ? null : () => askRefill(context),
                   child: Text(active != null ? tr('Recharge en cours', 'Refill in progress') : tr('Demander une recharge', 'Request a refill')),
                 ),
@@ -157,10 +217,10 @@ class HomeScreen extends StatelessWidget {
       ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: SectionTitle(tr('Dépôts blue energy près de vous', 'blue energy depots near you'), action: tr('Voir tout', 'See all'), onAction: onDepots),
+        child: SectionTitle(tr('Près de vous', 'Near you'), action: tr('Voir tout', 'See all'), onAction: onDepots),
       ),
       SizedBox(
-        height: 190,
+        height: 186,
         child: ListView.separated(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           scrollDirection: Axis.horizontal,
@@ -170,16 +230,72 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+        child: Backdrop(
+          dark: true,
+          radius: BorderRadius.circular(26),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Eyebrow(tr('Prix homologué partout', 'Regulated price everywhere'), color: const Color(0xFF9DB6E3)),
+                  const SizedBox(height: 8),
+                  Text(tr('Bouteille 12,5 kg', '12.5 kg bottle'), style: const TextStyle(color: Colors.white70)),
+                  Text(gnf(BottleFormat.kg12.price, withUnit: true),
+                      style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
+                ]),
+              ),
+              GasBottle(height: 92, label: tr('12,5 kg', '12.5 kg'), tilt: .12),
+            ]),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SectionTitle(tr('Pourquoi blue energy', 'Why blue energy')),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, w) in [
+              (Icons.monitor_weight_outlined, tr('Pesé devant vous', 'Weighed in front of you')),
+              (Icons.shield_outlined, tr('Contrôle offert', 'Free safety check')),
+              (Icons.schedule, tr('7j/7 tous les jours', 'Open every day')),
+            ].indexed) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(
+                child: BeCard(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    IconBubble(w.$1, size: 36),
+                    const SizedBox(height: 10),
+                    Text(w.$2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         child: Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: BE.blueLight, borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(color: BE.orangeLight, borderRadius: BorderRadius.circular(20)),
           child: Row(children: [
-            const Icon(Icons.verified_outlined, color: BE.blue),
-            const SizedBox(width: 10),
+            const Icon(Icons.warning_amber_rounded, color: BE.orange),
+            const SizedBox(width: 12),
             Expanded(
-              child: Text(tr('Prix homologué partout · 12,5 kg : ${gnf(BottleFormat.kg12.price, withUnit: true)}', 'Regulated price everywhere · 12.5 kg: ${gnf(BottleFormat.kg12.price, withUnit: true)}'),
-                  style: const TextStyle(color: BE.blue)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Eyebrow(tr('Conseil sécurité', 'Safety tip'), color: BE.orange),
+                const SizedBox(height: 4),
+                Text(
+                    tr('Fermez le robinet après chaque usage, même pour une courte pause.',
+                        'Close the valve after each use, even for a short break.'),
+                    style: const TextStyle(fontSize: 12.5)),
+              ]),
             ),
           ]),
         ),

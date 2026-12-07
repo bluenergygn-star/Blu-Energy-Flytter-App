@@ -1,3 +1,4 @@
+import 'animations.dart';
 import 'i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -85,9 +86,9 @@ class BeCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(14),
     this.color = Colors.white,
-    this.borderColor = BE.border,
+    this.borderColor,
     this.onTap,
-    this.radius = 18,
+    this.radius = 22,
   });
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -104,6 +105,7 @@ class BeCard extends StatelessWidget {
         color: color,
         borderRadius: BorderRadius.circular(radius),
         border: borderColor == null ? null : Border.all(color: borderColor!),
+        boxShadow: BE.shadow,
       ),
       child: child,
     );
@@ -263,11 +265,11 @@ class SectionTitle extends StatelessWidget {
         padding: const EdgeInsets.only(top: 18, bottom: 8),
         child: Row(children: [
           Expanded(
-              child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
+              child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
           if (action != null)
             GestureDetector(
                 onTap: onAction,
-                child: Text(action!, style: const TextStyle(color: BE.blue, fontSize: 13))),
+                child: Text(action!, style: const TextStyle(color: BE.blue, fontSize: 13, fontWeight: FontWeight.w700))),
         ]),
       );
 }
@@ -309,9 +311,9 @@ class ChoicePill extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: EdgeInsets.symmetric(horizontal: 12, vertical: sub == null ? 11 : 10),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFF3F7FE) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? BE.blue : BE.border, width: selected ? 1.5 : 1),
+          color: selected ? (sub == null ? BE.ink : const Color(0xFFF3F7FE)) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: selected ? (sub == null ? BE.ink : BE.blue) : BE.border, width: selected ? 1.5 : 1),
         ),
         child: Column(
           crossAxisAlignment: sub == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
@@ -322,7 +324,7 @@ class ChoicePill extends StatelessWidget {
                 style: TextStyle(
                     fontSize: sub == null ? 13 : 16,
                     fontWeight: FontWeight.w500,
-                    color: selected && sub == null ? BE.blue : BE.text)),
+                    color: selected && sub == null ? Colors.white : BE.text)),
             if (sub != null)
               Text(sub!, style: TextStyle(fontSize: 11.5, color: selected ? BE.blue : BE.muted)),
           ],
@@ -443,11 +445,13 @@ class ScanNavBar extends StatelessWidget {
   const ScanNavBar({
     super.key,
     required this.items,
+    required this.labels,
     required this.index,
     required this.onTap,
     required this.onScan,
   });
   final List<IconData> items; // nombre pair : moitié à gauche, moitié à droite
+  final List<String> labels;
   final int index;
   final ValueChanged<int> onTap;
   final VoidCallback onScan;
@@ -455,35 +459,44 @@ class ScanNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final half = items.length ~/ 2;
-    Widget item(int i) => Expanded(
-          child: InkWell(
-            onTap: () => onTap(i),
-            child: SizedBox(
-              height: 64,
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(items[i], color: i == index ? BE.blue : BE.muted),
-                const SizedBox(height: 4),
-                Container(
-                  width: 5,
-                  height: 5,
-                  decoration: BoxDecoration(
-                      color: i == index ? BE.blue : Colors.transparent, shape: BoxShape.circle),
-                ),
-              ]),
-            ),
+    Widget item(int i) {
+      final color = i == index ? BE.blue : BE.faint;
+      return Expanded(
+        child: InkWell(
+          onTap: () => onTap(i),
+          child: SizedBox(
+            height: 68,
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              AnimatedScale(
+                scale: i == index ? 1.15 : 1,
+                duration: motion(context, 220),
+                curve: Curves.easeOutBack,
+                child: Icon(items[i], color: color),
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(labels[i], style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: color)),
+              ),
+            ]),
           ),
-        );
+        ),
+      );
+    }
+
     return Container(
       decoration: const BoxDecoration(
-          color: Colors.white, border: Border(top: BorderSide(color: BE.border))),
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          boxShadow: BE.shadow),
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 64,
+          height: 68,
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (var i = 0; i < half; i++) item(i),
             SizedBox(
-              width: 84,
+              width: 76,
               child: Transform.translate(
                 offset: const Offset(0, -20),
                 child: Center(
@@ -493,15 +506,13 @@ class ScanNavBar extends StatelessWidget {
                       width: 66,
                       height: 66,
                       decoration: BoxDecoration(
-                        color: BE.blue,
-                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF2B6BDD), BE.blue]),
+                        borderRadius: BorderRadius.circular(22),
                         border: Border.all(color: Colors.white, width: 5),
-                        boxShadow: [
-                          BoxShadow(
-                              color: BE.blue.withAlpha(90),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6))
-                        ],
+                        boxShadow: [BoxShadow(color: BE.blue.withAlpha(90), blurRadius: 18, offset: const Offset(0, 6))],
                       ),
                       child: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 28),
                     ),

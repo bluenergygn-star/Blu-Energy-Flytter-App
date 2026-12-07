@@ -1,3 +1,5 @@
+import '../../core/animations.dart';
+import '../../core/design.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -37,29 +39,30 @@ class VendorHomeScreen extends StatelessWidget {
     final openOrders = app.siteOrdersOpen;
     final clientCount = app.siteClients.length;
 
+    // Cumul des ventes du jour, dans l'ordre des scans.
+    final curve = <int>[0];
+    for (final v in [...today]..sort((a, b) => a.scannedAt.compareTo(b.scannedAt))) {
+      if (v.sync != SyncStatus.rejected) curve.add(curve.last + v.amount);
+    }
+    final eve = DateUtils.addDaysToDate(DateTime.now(), -1);
+    final yesterday = app.sales
+        .where((v) => v.sync != SyncStatus.rejected && DateUtils.isSameDay(v.scannedAt, eve))
+        .fold(0, (sum, v) => sum + v.amount);
+    final change = yesterday == 0 ? null : ((app.revenueToday / yesterday - 1) * 100).round();
+
     return SafeArea(
       bottom: false,
       child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
         // En-tête sombre
-        ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: Container(
-            color: BE.dark,
-            child: Stack(children: [
-              Positioned(
-                right: -70,
-                top: -70,
-                child: Container(
-                  width: 220,
-                  height: 220,
-                  decoration: const BoxDecoration(color: BE.blueDeep, shape: BoxShape.circle),
-                ),
-              ),
+        Backdrop(
+          dark: true,
+          radius: BorderRadius.circular(28),
+          child:
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Avatar(s.name, size: 40, bg: BE.blue, fg: Colors.white),
+                    Avatar(s.name, size: 40, bg: const Color(0xFFF5A524), fg: Colors.white),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -75,15 +78,34 @@ class VendorHomeScreen extends StatelessWidget {
                     const NotificationBell(dark: true),
                   ]),
                   const SizedBox(height: 14),
-                  Text(tr('Mon comptoir', 'My counter'),
-                      style: const TextStyle(
-                          color: Colors.white, fontSize: 32, fontWeight: FontWeight.w500, letterSpacing: -.5)),
+                  Eyebrow(tr('Caisse du jour', 'Today\'s takings'), color: const Color(0xFF9DB6E3)),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    child: CountUp(app.revenueToday,
+                        format: (v) => gnf(v, withUnit: true),
+                        style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w800)),
+                  ),
                   const SizedBox(height: 4),
                   Wrap(spacing: 16, children: [
-                    _stat('${today.length}', 'ventes'),
-                    _stat(gnfShort(app.revenueToday), 'GNF'),
+                    _stat('${today.length}', tr('ventes', 'sales')),
                     _stat('${app.emptiesToday}', tr('vides repris', 'empties back')),
+                    if (change != null)
+                      Text('${change >= 0 ? '+' : ''}$change % ${tr('vs hier', 'vs yesterday')}',
+                          style: TextStyle(
+                              color: change >= 0 ? const Color(0xFF4ADE80) : const Color(0xFFF87171),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700)),
                   ]),
+                  if (curve.length > 2) ...[
+                    const SizedBox(height: 12),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: motion(context, 1100),
+                      curve: Curves.easeInOut,
+                      builder: (_, v, __) => CustomPaint(
+                          size: const Size(double.infinity, 56), painter: _SalesCurve(curve, v)),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   InkWell(
                     borderRadius: BorderRadius.circular(20),
@@ -101,14 +123,13 @@ class VendorHomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                   FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: BE.blue),
                     onPressed: () => startSaleFlow(context),
                     icon: const Icon(Icons.qr_code_scanner),
                     label: Text(tr('Scanner une vente', 'Scan a sale')),
                   ),
                 ]),
               ),
-            ]),
-          ),
         ),
         if (!app.online && app.pendingSales > 0)
           Padding(
@@ -246,6 +267,47 @@ class VendorHomeScreen extends StatelessWidget {
           Expanded(child: Text(text, style: const TextStyle(color: Color(0xFF8A5300), fontSize: 13))),
         ]),
       );
+}
+
+/// Courbe du cumul des ventes, tracée de gauche à droite.
+class _SalesCurve extends CustomPainter {
+  _SalesCurve(this.values, this.t);
+  final List<int> values;
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final max = values.last == 0 ? 1 : values.last;
+    final line = Path();
+    for (var i = 0; i < values.length; i++) {
+      final x = size.width * i / (values.length - 1);
+      final y = 4 + (size.height - 8) * (1 - values[i] / max);
+      i == 0 ? line.moveTo(x, y) : line.lineTo(x, y);
+    }
+    final area = Path.from(line)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.clipRect(Rect.fromLTWH(0, 0, size.width * t, size.height));
+    canvas.drawPath(
+        area,
+        Paint()
+          ..shader = const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x664C8DFF), Color(0x004C8DFF)])
+              .createShader(Offset.zero & size));
+    canvas.drawPath(
+        line,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeJoin = StrokeJoin.round
+          ..color = const Color(0xFF7FB0FF));
+  }
+
+  @override
+  bool shouldRepaint(covariant _SalesCurve old) => old.t != t || old.values.last != values.last;
 }
 
 /// Ligne de vente avec son état de synchronisation.

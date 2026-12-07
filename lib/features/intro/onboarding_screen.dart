@@ -1,3 +1,5 @@
+import '../../core/animations.dart';
+import '../../core/design.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -94,40 +96,43 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: BE.bg,
         body: Column(children: [
           Expanded(
             child: PageView.builder(
               controller: _controller,
               itemCount: _slides.length,
               onPageChanged: (i) => setState(() => _page = i),
-              itemBuilder: (context, i) => _SlideView(slide: _slides[i], onSkip: widget.onFinish),
+              itemBuilder: (context, i) => _SlideView(slide: _slides[i], number: i, onSkip: widget.onFinish),
             ),
           ),
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  for (var i = 0; i < _slides.length; i++)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      width: i == _page ? 26 : 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: i == _page ? BE.blue : const Color(0xFFD5DDEB),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+              padding: const EdgeInsets.fromLTRB(28, 8, 24, 20),
+              child: Row(children: [
+                for (var i = 0; i < _slides.length; i++)
+                  AnimatedContainer(
+                    duration: motion(context, 250),
+                    margin: const EdgeInsets.only(right: 6),
+                    width: i == _page ? 30 : 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: i == _page ? BE.ink : const Color(0xFFCBD2E0),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                ]),
-                const SizedBox(height: 22),
+                  ),
+                const Spacer(),
                 FilledButton(
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 56),
+                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      elevation: 8,
+                      shadowColor: BE.blue),
                   onPressed: _next,
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Text(_last ? tr('Commencer', 'Get started') : tr('Suivant', 'Next')),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     Icon(_last ? Icons.check : Icons.arrow_forward, size: 20),
                   ]),
                 ),
@@ -141,8 +146,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 }
 
 class _SlideView extends StatelessWidget {
-  const _SlideView({required this.slide, required this.onSkip});
+  const _SlideView({required this.slide, required this.number, required this.onSkip});
   final _Slide slide;
+  final int number;
   final VoidCallback onSkip;
 
   @override
@@ -150,16 +156,9 @@ class _SlideView extends StatelessWidget {
     return Column(children: [
       // Zone bleue avec l'illustration
       Expanded(
-        child: Container(
-          width: double.infinity,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [BE.blue, BE.blueDeep],
-            ),
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
-          ),
+        child: Backdrop(
+          ringCenter: Alignment.center,
+          radius: const BorderRadius.vertical(bottom: Radius.circular(36)),
           child: SafeArea(
             bottom: false,
             child: Stack(children: [
@@ -194,9 +193,12 @@ class _SlideView extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(slide.title,
+                Eyebrow('0${number + 1} — ${[tr('Livraison', 'Delivery'), tr('Sécurité', 'Safety'), tr('Compte', 'Account')][number]}',
+                    color: BE.blue),
+                const SizedBox(height: 10),
+                Text.rich(_accent(slide.title),
                     style: const TextStyle(
-                        fontSize: 25, fontWeight: FontWeight.w600, height: 1.2, color: BE.text)),
+                        fontSize: 27, fontWeight: FontWeight.w800, height: 1.15, color: BE.ink)),
                 const SizedBox(height: 10),
                 Text(slide.text,
                     style: const TextStyle(fontSize: 15, height: 1.45, color: BE.muted)),
@@ -230,7 +232,10 @@ class _Illustration extends StatelessWidget {
               ),
             ),
           // carte centrale
-          Container(
+          if (slide.icon == Icons.local_shipping_outlined)
+            Floating(child: GasBottle(height: side * .66, label: tr('12,5 kg', '12.5 kg'), tilt: -.07))
+          else
+          Rise(child: Container(
             width: side * .36,
             height: side * .36,
             decoration: BoxDecoration(
@@ -244,11 +249,11 @@ class _Illustration extends StatelessWidget {
               ],
             ),
             child: Icon(slide.icon, size: side * .19, color: BE.blue),
-          ),
-          for (final ch in slide.chips)
+          )),
+          for (final (i, ch) in slide.chips.indexed)
             Align(
               alignment: ch.alignment,
-              child: Container(
+              child: Floating(amplitude: 5, phase: i * 2.5, child: Transform.rotate(angle: i == 0 ? -.05 : .05, child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),
                   boxShadow: [
@@ -259,7 +264,7 @@ class _Illustration extends StatelessWidget {
                   ],
                 ),
                 child: _ChipOnWhite(ch),
-              ),
+              ))),
             ),
         ]),
       );
@@ -290,4 +295,16 @@ class _ChipOnWhite extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Met « livré » (ou « delivered ») en italique bleu dans le titre.
+TextSpan _accent(String title) {
+  final word = tr('livré', 'delivered');
+  final i = title.indexOf(word);
+  if (i < 0) return TextSpan(text: title);
+  return TextSpan(children: [
+    TextSpan(text: title.substring(0, i)),
+    TextSpan(text: word, style: serif(32, color: BE.blue)),
+    TextSpan(text: title.substring(i + word.length)),
+  ]);
 }

@@ -1,3 +1,5 @@
+import '../../core/animations.dart';
+import '../../core/design.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -97,37 +99,23 @@ class _OrderScreenState extends State<OrderScreen> {
             child: StatusChip(tr('Depuis ${widget.depot!.name}', 'From ${widget.depot!.name}'), icon: Icons.storefront_outlined),
           ),
         SectionTitle(tr('Que voulez-vous ?', 'What do you want?')),
-        Row(children: [
-          Expanded(
-              child: ChoicePill(
-                  label: tr('Du gaz', 'Gas'),
-                  sub: tr('recharge ou bouteille', 'refill or bottle'),
-                  selected: _item == OrderItem.gas,
-                  onTap: () => setState(() => _item = OrderItem.gas))),
-          const SizedBox(width: 10),
-          Expanded(
-              child: ChoicePill(
-                  label: tr('Du matériel', 'Equipment'),
-                  sub: tr('pièce à remplacer', 'part to replace'),
-                  selected: _item == OrderItem.equipment,
-                  onTap: () => setState(() => _item = OrderItem.equipment))),
-        ]),
+        SlidingSegment(
+          options: [
+            (tr('Du gaz', 'Gas'), tr('recharge ou bouteille', 'refill or bottle')),
+            (tr('Du matériel', 'Equipment'), tr('pièce à remplacer', 'part to replace')),
+          ],
+          index: _item == OrderItem.gas ? 0 : 1,
+          onChanged: (i) => setState(() => _item = i == 0 ? OrderItem.gas : OrderItem.equipment),
+        ),
         SectionTitle(tr('Comment ?', 'How?')),
-        Row(children: [
-          Expanded(
-              child: ChoicePill(
-                  label: tr('Livraison', 'Delivery'),
-                  sub: tr('chez moi', 'to my home'),
-                  selected: _mode == OrderMode.delivery,
-                  onTap: () => setState(() => _mode = OrderMode.delivery))),
-          const SizedBox(width: 10),
-          Expanded(
-              child: ChoicePill(
-                  label: tr('Achat sur place', 'Buy on site'),
-                  sub: tr('je passe le prendre', 'I pick it up'),
-                  selected: _mode == OrderMode.purchase,
-                  onTap: () => setState(() => _mode = OrderMode.purchase))),
-        ]),
+        SlidingSegment(
+          options: [
+            (tr('Livraison', 'Delivery'), tr('chez moi', 'to my home')),
+            (tr('Achat sur place', 'Buy on site'), tr('je passe le prendre', 'I pick it up')),
+          ],
+          index: _mode == OrderMode.delivery ? 0 : 1,
+          onChanged: (i) => setState(() => _mode = i == 0 ? OrderMode.delivery : OrderMode.purchase),
+        ),
         if (_item == OrderItem.equipment) ...[
           SectionTitle(tr('Matériel à remplacer', 'Equipment to replace')),
           for (final e in equipmentCatalog)
@@ -156,14 +144,7 @@ class _OrderScreenState extends State<OrderScreen> {
         SectionTitle(tr('Format', 'Format')),
         Row(children: [
           for (final f in BottleFormat.values) ...[
-            Expanded(
-              child: ChoicePill(
-                label: f.label,
-                sub: f == BottleFormat.kg12 ? gnf(f.price, withUnit: true) : tr('prix homologué', 'regulated price'),
-                selected: _format == f,
-                onTap: () => setState(() => _format = f),
-              ),
-            ),
+            Expanded(child: _formatCard(f)),
             if (f == BottleFormat.kg6) const SizedBox(width: 10),
           ],
         ]),
@@ -207,19 +188,6 @@ class _OrderScreenState extends State<OrderScreen> {
             if (p != PaymentMethod.cash) const SizedBox(width: 8),
           ],
         ]),
-        const SizedBox(height: 22),
-        Row(children: [
-          Text(tr('Total', 'Total'), style: const TextStyle(color: BE.muted, fontSize: 16)),
-          const Spacer(),
-          Text(gnf(type.amountFor(_format), withUnit: true),
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500)),
-        ]),
-        const SizedBox(height: 14),
-        FilledButton(
-            onPressed: _busy ? null : _confirm,
-            child: Text(widget.refill && type.isGas && type.isDelivery
-                ? tr('Envoyer ma demande de recharge', 'Send my refill request')
-                : tr('Confirmer · ${type.label.toLowerCase()}', 'Confirm · ${type.label.toLowerCase()}'))),
         const SizedBox(height: 10),
         Text(
             switch ((type.isGas, type.isPurchase)) {
@@ -231,6 +199,66 @@ class _OrderScreenState extends State<OrderScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(color: BE.muted, fontSize: 12.5)),
       ]),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            boxShadow: BE.shadow),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Text(tr('Total', 'Total'), style: const TextStyle(color: BE.muted)),
+              const Spacer(),
+              CountUp(type.amountFor(_format),
+                  format: (v) => gnf(v, withUnit: true),
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: BE.ink)),
+            ]),
+            const SizedBox(height: 10),
+            FilledButton(
+                onPressed: _busy ? null : _confirm,
+                child: Text(widget.refill && type.isGas && type.isDelivery
+                    ? tr('Envoyer ma demande de recharge', 'Send my refill request')
+                    : tr('Confirmer · ${type.label.toLowerCase()}', 'Confirm · ${type.label.toLowerCase()}'))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _formatCard(BottleFormat f) {
+    final selected = _format == f;
+    return GestureDetector(
+      onTap: () => setState(() => _format = f),
+      child: AnimatedContainer(
+        duration: motion(context, 200),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: selected ? BE.blue : Colors.white, width: 2),
+            boxShadow: BE.shadow),
+        child: Column(children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: AnimatedScale(
+              scale: selected ? 1 : 0,
+              duration: motion(context, 250),
+              curve: Curves.easeOutBack,
+              child: const Icon(Icons.check_circle, color: BE.blue, size: 20),
+            ),
+          ),
+          AnimatedScale(
+              scale: selected ? 1.08 : .92,
+              duration: motion(context, 250),
+              child: GasBottle(height: f == BottleFormat.kg6 ? 62 : 80)),
+          const SizedBox(height: 10),
+          Text(f.label, style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text(f == BottleFormat.kg12 ? gnf(f.price, withUnit: true) : tr('prix homologué', 'regulated price'),
+              textAlign: TextAlign.center, style: const TextStyle(color: BE.muted, fontSize: 12)),
+        ]),
+      ),
     );
   }
 }

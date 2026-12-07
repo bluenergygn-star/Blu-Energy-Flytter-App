@@ -6,7 +6,9 @@ class BE {
   static const blueDeep = Color(0xFF173B73);
   static const blueLight = Color(0xFFE8EFFB);
   static const dark = Color(0xFF1A1F26);
-  static const bg = Color(0xFFF6F8FB);
+  static const bg = Color(0xFFF4F5F9);
+  static const ink = Color(0xFF0B1222);
+  static const shadow = [BoxShadow(color: Color(0x120B1222), blurRadius: 18, offset: Offset(0, 6))];
   static const card = Colors.white;
   static const border = Color(0xFFEDF0F4);
   static const text = Color(0xFF1A1F26);
@@ -23,6 +25,7 @@ class BE {
 ThemeData buildTheme() {
   final base = ThemeData(
     useMaterial3: true,
+    fontFamily: 'Jakarta',
     colorScheme: ColorScheme.fromSeed(
       seedColor: BE.blue,
       primary: BE.blue,
@@ -39,15 +42,15 @@ ThemeData buildTheme() {
       scrolledUnderElevation: 0,
       centerTitle: true,
       titleTextStyle: TextStyle(
-          fontSize: 17, fontWeight: FontWeight.w500, color: BE.text),
+          fontFamily: 'Jakarta', fontSize: 17, fontWeight: FontWeight.w700, color: BE.text),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: BE.blue,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(50),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+        minimumSize: const Size.fromHeight(52),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        textStyle: const TextStyle(fontFamily: 'Jakarta', fontSize: 15, fontWeight: FontWeight.w700),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -56,7 +59,7 @@ ThemeData buildTheme() {
         minimumSize: const Size.fromHeight(50),
         side: const BorderSide(color: BE.blue),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+        textStyle: const TextStyle(fontFamily: 'Jakarta', fontSize: 14, fontWeight: FontWeight.w700),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(

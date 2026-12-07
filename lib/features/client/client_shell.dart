@@ -43,32 +43,55 @@ class _ClientShellState extends State<ClientShell> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
-          margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(40),
-            boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 4))],
-          ),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-            for (final (i, icon) in [
-              (0, Icons.home_outlined),
-              (1, Icons.place_outlined),
-              (2, Icons.format_list_bulleted),
-              (3, Icons.chat_bubble_outline),
-              (4, Icons.person_outline),
+          margin: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(color: BE.ink, borderRadius: BorderRadius.circular(40), boxShadow: BE.shadow),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            for (final (i, icon, label) in [
+              (0, Icons.home_outlined, tr('Accueil', 'Home')),
+              (1, Icons.place_outlined, tr('Dépôts', 'Depots')),
+              (2, Icons.format_list_bulleted, tr('Commandes', 'Orders')),
+              (3, Icons.chat_bubble_outline, 'Chat'),
+              (4, Icons.person_outline, tr('Compte', 'Account')),
             ])
-              GestureDetector(
-                onTap: () => _go(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                      color: _index == i ? BE.blue : Colors.transparent, shape: BoxShape.circle),
-                  child: Icon(icon, color: _index == i ? Colors.white : BE.text),
+              Flexible(
+                flex: _index == i ? 1 : 0,
+                child: Semantics(
+                label: label,
+                button: true,
+                selected: _index == i,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _go(i),
+                  child: AnimatedContainer(
+                    duration: motion(context, 280),
+                    curve: Curves.easeOutCubic,
+                    height: 48,
+                    padding: EdgeInsets.symmetric(horizontal: _index == i ? 12 : 11),
+                    decoration: BoxDecoration(
+                        color: _index == i ? Colors.white : Colors.transparent,
+                        borderRadius: BorderRadius.circular(30)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(icon, color: _index == i ? BE.blue : const Color(0xFF8C94A8)),
+                      Flexible(child: AnimatedSize(
+                        duration: motion(context, 280),
+                        curve: Curves.easeOutCubic,
+                        child: _index == i
+                            ? Padding(
+                                padding: const EdgeInsets.only(left: 7),
+                                child: Text(label,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.fade,
+                                    style: const TextStyle(
+                                        fontSize: 12.5, fontWeight: FontWeight.w800, color: BE.ink)),
+                              )
+                            : const SizedBox.shrink(),
+                      )),
+                    ]),
+                  ),
                 ),
-              ),
+              )),
           ]),
         ),
       ),

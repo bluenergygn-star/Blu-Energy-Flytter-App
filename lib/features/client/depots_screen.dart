@@ -1,3 +1,4 @@
+import '../../core/animations.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -19,6 +20,8 @@ class DepotsScreen extends StatefulWidget {
 class _DepotsScreenState extends State<DepotsScreen> {
   bool _list = false;
   String _q = '';
+  bool _openOnly = false;
+  bool _kg12Only = false;
 
   void _open(Depot d) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => DepotDetailScreen(depot: d)));
@@ -28,6 +31,8 @@ class _DepotsScreenState extends State<DepotsScreen> {
     final app = AppScope.of(context);
     final depots = app.depots
         .where((d) => _q.isEmpty || d.name.toLowerCase().contains(_q.toLowerCase()))
+        .where((d) => !_openOnly || d.open)
+        .where((d) => !_kg12Only || d.stock12 > 0)
         .toList()
       ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
     return Scaffold(
@@ -51,6 +56,24 @@ class _DepotsScreenState extends State<DepotsScreen> {
                 hintText: tr('Quartier ou nom du dépôt', 'Neighbourhood or depot name'), prefixIcon: const Icon(Icons.search)),
           ),
         ),
+        SizedBox(
+          height: 52,
+          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+            for (final (label, on, tap) in [
+              (
+                tr('Tous · ${app.depots.length}', 'All · ${app.depots.length}'),
+                !_openOnly && !_kg12Only,
+                () => setState(() => _openOnly = _kg12Only = false)
+              ),
+              (tr('Ouverts maintenant', 'Open now'), _openOnly, () => setState(() => _openOnly = !_openOnly)),
+              (tr('12,5 kg', '12.5 kg'), _kg12Only, () => setState(() => _kg12Only = !_kg12Only)),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(right: 8, bottom: 8),
+                child: ChoicePill(label: label, selected: on, onTap: tap),
+              ),
+          ]),
+        ),
         Expanded(child: _list ? _table(depots) : _map(depots)),
       ]),
     );
@@ -67,17 +90,18 @@ class _DepotsScreenState extends State<DepotsScreen> {
                       width: 40,
                       height: 40,
                       child: Center(
-                          child: CircleAvatar(
-                              radius: 9,
-                              backgroundColor: BE.blue,
-                              child: CircleAvatar(radius: 4, backgroundColor: Colors.white))))),
+                          child: Pulse(
+                              child: CircleAvatar(
+                                  radius: 11,
+                                  backgroundColor: Colors.white,
+                                  child: CircleAvatar(radius: 7, backgroundColor: BE.blue)))))),
             ],
           ),
         ),
         Align(
           alignment: Alignment.bottomCenter,
           child: Container(
-            height: 230,
+            height: 244,
             padding: const EdgeInsets.fromLTRB(16, 12, 0, 12),
             decoration: const BoxDecoration(
               color: BE.bg,
@@ -166,31 +190,32 @@ class DepotCard extends StatelessWidget {
     return GestureDetector(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DepotDetailScreen(depot: d))),
       child: Container(
-        width: 170,
+        width: 180,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(color: BE.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
-            height: 78,
-            color: const Color(0xFFDCE7F8),
-            alignment: Alignment.center,
-            child: Stack(alignment: Alignment.center, children: [
+            height: 80,
+            padding: const EdgeInsets.all(10),
+            decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                    begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B6BDD), Color(0xFF0A3A92)])),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const BlueSymbol(size: 38, bg: Colors.white, fg: BE.blue),
+              const Spacer(),
               Container(
-                width: 120,
-                height: 26,
-                margin: const EdgeInsets.only(bottom: 22),
-                decoration: BoxDecoration(color: BE.blue, borderRadius: BorderRadius.circular(4)),
-                alignment: Alignment.center,
-                child: const Text('blue', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500)),
-              ),
-              Positioned(
-                right: 8,
-                top: 8,
-                child: StatusChip(d.open ? tr('Ouvert', 'Open') : tr('Fermé', 'Closed'), tone: d.open ? ChipTone.green : ChipTone.red),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(color: BE.ink.withAlpha(180), borderRadius: BorderRadius.circular(20)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.circle, size: 7, color: d.open ? const Color(0xFF4ADE80) : const Color(0xFFF87171)),
+                  const SizedBox(width: 5),
+                  Text(d.open ? tr('Ouvert', 'Open') : tr('Fermé', 'Closed'),
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                ]),
               ),
             ]),
           ),

@@ -1,3 +1,5 @@
+import '../../core/design.dart';
+import '../../core/format.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -43,19 +45,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
     return SafeArea(
       bottom: false,
       child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: Container(
-            color: BE.dark,
-            child: Stack(children: [
-              Positioned(
-                right: -60,
-                top: -60,
-                child: Container(
-                    width: 200,
-                    height: 200,
-                    decoration: const BoxDecoration(color: BE.blueDeep, shape: BoxShape.circle)),
-              ),
+        Backdrop(
+          dark: true,
+          radius: BorderRadius.circular(28),
+          child:
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -74,11 +67,17 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     const NotificationBell(dark: true),
                   ]),
                   const SizedBox(height: 14),
+                  Eyebrow(dayMonthYear(DateTime.now()), color: const Color(0xFF9DB6E3)),
                   Text(tr('Mes courses', 'My runs'),
-                      style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 4),
-                  Text(tr('${app.deliveredToday} livrées   ${app.coursesTodo} à faire   100 % pesées', '${app.deliveredToday} delivered   ${app.coursesTodo} to do   100% weighed'),
-                      style: const TextStyle(color: Color(0xFFC9D0DA))),
+                      style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    _stat(app.deliveredToday, tr('livrées', 'delivered')),
+                    const SizedBox(width: 8),
+                    _stat(app.coursesTodo, tr('à faire', 'to do'), highlight: true),
+                    const SizedBox(width: 8),
+                    _stat(100, tr('pesées', 'weighed'), suffix: ' %'),
+                  ]),
                   const SizedBox(height: 14),
                   TextField(
                     onChanged: (v) => setState(() => _q = v),
@@ -98,8 +97,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   ),
                 ]),
               ),
-            ]),
-          ),
         ),
         const SizedBox(height: 10),
         const OfflineBanner(),
@@ -116,18 +113,35 @@ class _CoursesScreenState extends State<CoursesScreen> {
         const SizedBox(height: 10),
         if (list.isEmpty)
           BeCard(child: Text(tr('Aucune course ici.', 'No runs here.'), style: const TextStyle(color: BE.muted))),
-        for (final c in list) ...[
-          _CourseCard(course: c),
+        for (final (i, c) in list.indexed) ...[
+          Rise(key: ValueKey(c.ref), order: i, child: _CourseCard(course: c, next: i == 0 && _tab == 0)),
           const SizedBox(height: 10),
         ],
       ]),
     );
   }
+
+  Widget _stat(int value, String label, {bool highlight = false, String suffix = ''}) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              color: highlight ? BE.blue : Colors.white.withAlpha(22), borderRadius: BorderRadius.circular(18)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            CountUp(value,
+                format: (v) => '$v$suffix',
+                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+            Text(label, style: const TextStyle(color: Color(0xFFC9D0DA), fontSize: 11.5)),
+          ]),
+        ),
+      );
 }
 
 class _CourseCard extends StatelessWidget {
-  const _CourseCard({required this.course});
+  const _CourseCard({required this.course, this.next = false});
   final Course course;
+
+  /// Prochaine course à faire : mise en avant.
+  final bool next;
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +154,7 @@ class _CourseCard extends StatelessWidget {
       _ => StatusChip(tr('Échec', 'Failed'), tone: ChipTone.red),
     };
     return BeCard(
+      borderColor: next ? BE.blue : null,
       onTap: () {
         // Course terminée : on ouvre son ticket de livraison
         if (c.status == 'done') {

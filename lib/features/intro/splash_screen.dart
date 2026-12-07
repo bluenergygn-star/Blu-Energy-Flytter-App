@@ -1,3 +1,4 @@
+import '../../core/design.dart';
 import '../../core/i18n.dart';
 import 'dart:async';
 
@@ -50,15 +51,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        body: Container(
-          width: double.infinity,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [BE.blue, BE.blueDeep],
-            ),
-          ),
+        body: Backdrop(
+          ringCenter: const Alignment(0, -.24),
           child: AnimatedBuilder(
             animation: _c,
             builder: (context, _) => Stack(children: [
@@ -98,7 +92,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                               style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 46,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.w800,
                                   height: 1)),
                           SizedBox(width: 9),
                           Padding(
@@ -114,8 +108,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   Opacity(
                     opacity: _tagline.value,
                     child: Text(tr('Livré. Pesé. Sécurisé.', 'Delivered. Weighed. Secured.'),
-                        style: const TextStyle(
-                            color: Color(0xFFC7D6F3), fontSize: 16, letterSpacing: .4)),
+                        style: serif(22, color: const Color(0xFFC7D6F3))),
                   ),
                   const Spacer(flex: 4),
                   Opacity(
@@ -135,7 +128,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                       ),
                       const SizedBox(height: 14),
                       const Text('Blue Energy SARL · Conakry',
-                          style: TextStyle(color: Color(0xFF9DB6E3), fontSize: 12)),
+                          style: TextStyle(color: Color(0xFF9DB6E3), fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 2)),
                     ]),
                   ),
                   const SizedBox(height: 28),

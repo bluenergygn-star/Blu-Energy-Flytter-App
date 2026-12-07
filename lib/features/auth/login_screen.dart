@@ -1,3 +1,5 @@
+import '../../core/animations.dart';
+import '../../core/design.dart';
 import '../../common/language_switch.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
@@ -97,14 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: BE.blue,
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [BE.blue, BE.blueDeep],
-            ),
-          ),
+        body: Backdrop(
           child: SafeArea(
             bottom: false,
             child: Column(children: [
@@ -138,7 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           22, 26, 22, 24 + MediaQuery.of(context).padding.bottom),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(tr('Bienvenue', 'Welcome'),
-                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
+                            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 4),
                         Text(tr('Connectez-vous avec votre numéro de téléphone', 'Sign in with your phone number'),
                             style: const TextStyle(color: BE.muted, fontSize: 14)),
@@ -199,17 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           const SizedBox(height: 14),
                           _Field(
                             label: tr('Code reçu par SMS', 'Code received by SMS'),
-                            child: TextField(
-                              controller: _code,
-                              keyboardType: TextInputType.number,
-                              textAlign: TextAlign.center,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(4),
-                              ],
-                              style: const TextStyle(fontSize: 26, letterSpacing: 22),
-                              decoration: const InputDecoration(hintText: '• • • •'),
-                            ),
+                            child: _CodeBoxes(_code),
                           ),
                         ],
                         const SizedBox(height: 20),
@@ -259,26 +244,80 @@ class _LoginScreenState extends State<LoginScreen> {
 class _Brand extends StatelessWidget {
   const _Brand();
   @override
-  Widget build(BuildContext context) => Column(children: [
-        const BlueSymbol(size: 72, bg: Colors.white, fg: BE.blue),
-        const SizedBox(height: 14),
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text('blue',
-                style: TextStyle(
-                    color: Colors.white, fontSize: 34, fontWeight: FontWeight.w500, height: 1)),
-            SizedBox(width: 7),
-            Padding(
-              padding: EdgeInsets.only(bottom: 3),
-              child: Text('energy', style: TextStyle(color: Colors.white70, fontSize: 17, height: 1)),
-            ),
-          ],
+  Widget build(BuildContext context) => Row(children: [
+        const Rise(child: BlueSymbol(size: 68, bg: Colors.white, fg: BE.blue)),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Rise(
+            order: 1,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text.rich(TextSpan(children: [
+                TextSpan(text: 'blue ', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+                TextSpan(text: 'energy', style: TextStyle(fontSize: 16, color: Colors.white70)),
+              ]), style: TextStyle(color: Colors.white, height: 1.1)),
+              Text(tr('Livré. Pesé. Sécurisé.', 'Delivered. Weighed. Secured.'),
+                  style: serif(19, color: const Color(0xFFC7D6F3))),
+            ]),
+          ),
         ),
-        const SizedBox(height: 8),
-        Text(tr('Livré. Pesé. Sécurisé.', 'Delivered. Weighed. Secured.'), style: const TextStyle(color: Color(0xFFC7D6F3), fontSize: 14)),
       ]);
+}
+
+/// Code SMS en quatre cases ; un champ transparent posé dessus reçoit la saisie.
+class _CodeBoxes extends StatelessWidget {
+  const _CodeBoxes(this.controller);
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 60,
+        child: Stack(children: [
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, v, _) => Row(children: [
+              for (var i = 0; i < 4; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: motion(context, 180),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: i == v.text.length ? BE.blue : BE.border, width: 1.5),
+                        boxShadow: BE.shadow),
+                    child: Text(i < v.text.length ? v.text[i] : '•',
+                        style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: i < v.text.length ? BE.ink : BE.faint)),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+          Positioned.fill(
+            child: TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              expands: true,
+              maxLines: null,
+              showCursor: false,
+              enableInteractiveSelection: false,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(4),
+              ],
+              style: const TextStyle(color: Colors.transparent),
+              decoration: const InputDecoration(
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none),
+            ),
+          ),
+        ]),
+      );
 }
 
 class _Field extends StatelessWidget {
@@ -308,12 +347,13 @@ class _ProfileTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: motion(context, 180),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: selected ? BE.blueLight : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: selected ? BE.blue : BE.border, width: selected ? 1.5 : 1),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: selected ? BE.blue : Colors.white, width: 2),
+            boxShadow: BE.shadow,
           ),
           child: Row(children: [
             IconBubble(profile.icon,

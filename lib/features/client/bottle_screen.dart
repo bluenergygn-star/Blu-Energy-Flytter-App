@@ -1,3 +1,4 @@
+import '../../core/design.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -18,50 +19,47 @@ class BottleScreen extends StatelessWidget {
     const b = MockData.myBottle;
     return ProfileScreen(extra: [
       SectionTitle(tr('Ma bouteille', 'My bottle')),
-      BeCard(
-        child: Row(children: [
-          Container(
-            width: 74,
-            height: 74,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(border: Border.all(color: BE.border), borderRadius: BorderRadius.circular(10)),
-            child: const Icon(Icons.qr_code_2, size: 64),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
+      Rise(
+        child: Backdrop(
+          dark: true,
+          radius: BorderRadius.circular(28),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('Numéro de série', 'Serial number'), style: const TextStyle(color: BE.muted, fontSize: 12.5)),
-              Text(b.serial, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
-              const SizedBox(height: 6),
-              StatusChip(tr('Requalifiée', 'Requalified'), tone: ChipTone.green),
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                  child: const Icon(Icons.qr_code_2, size: 64, color: BE.ink),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    StatusChip(tr('Requalifiée', 'Requalified'), tone: ChipTone.green),
+                    const SizedBox(height: 6),
+                    Text(b.serial,
+                        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text(tr('Collerette QR vérifiée', 'QR collar verified'),
+                        style: serif(16, color: const Color(0xFFBBD2FF))),
+                  ]),
+                ),
+              ]),
+              const Divider(height: 28, color: Colors.white24),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: _figure(tr('Dernier poids', 'Last weight'), kg(b.lastWeight),
+                      tr('pesée le ${b.lastWeightDate}', 'weighed on ${trv(b.lastWeightDate)}')),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _figure(tr('Requalification', 'Requalification'), b.requalified,
+                      tr('prochaine ${b.nextRequalification}', 'next ${b.nextRequalification}')),
+                ),
+              ]),
             ]),
           ),
-        ]),
+        ),
       ),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(
-          child: BeCard(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('Dernier poids constaté', 'Last measured weight'), style: const TextStyle(color: BE.muted, fontSize: 12.5)),
-              Text(kg(b.lastWeight), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500)),
-              Text(tr('pesée le ${b.lastWeightDate}', 'weighed on ${trv(b.lastWeightDate)}'), style: const TextStyle(color: BE.muted, fontSize: 12)),
-            ]),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: BeCard(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('Requalification', 'Requalification'), style: const TextStyle(color: BE.muted, fontSize: 12.5)),
-              Text(b.requalified, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500)),
-              Text(tr('prochaine ${b.nextRequalification}', 'next ${b.nextRequalification}'), style: const TextStyle(color: BE.muted, fontSize: 12)),
-            ]),
-          ),
-        ),
-      ]),
       const SizedBox(height: 10),
       BeCard(
         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RefillsScreen())),
@@ -104,11 +102,17 @@ class BottleScreen extends StatelessWidget {
       ),
       const SizedBox(height: 8),
       FilledButton.icon(
-        style: FilledButton.styleFrom(backgroundColor: BE.red),
+        style: FilledButton.styleFrom(backgroundColor: BE.redLight, foregroundColor: BE.red),
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReportScreen())),
         icon: const Icon(Icons.warning_amber_rounded),
         label: Text(tr('Urgence fuite de gaz', 'Gas leak emergency')),
       ),
     ]);
   }
+  Widget _figure(String label, String value, String note) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+        Text(value, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+        Text(note, style: const TextStyle(color: Colors.white60, fontSize: 11.5)),
+      ]);
 }

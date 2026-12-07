@@ -57,6 +57,7 @@ class _DriverShellState extends State<DriverShell> {
       body: FadeIndexedStack(index: _index, children: const [CoursesScreen(), ProfileScreen()]),
       bottomNavigationBar: ScanNavBar(
         items: const [Icons.format_list_bulleted, Icons.person_outline],
+        labels: [tr('Courses', 'Runs'), tr('Compte', 'Account')],
         index: _index,
         onTap: (i) => setState(() => _index = i),
         onScan: _scan,

@@ -1,3 +1,4 @@
+import '../../core/design.dart';
 import '../../core/animations.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
@@ -33,13 +34,44 @@ class OrdersTab extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         const OfflineBanner(),
         if (active == null) ...[
-          BeCard(
-            child: Text(tr('Aucune commande en cours.', 'No order in progress.'), style: const TextStyle(color: BE.muted)),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text(
+                tr('Suivez vos livraisons et retrouvez vos tickets.', 'Track your deliveries and find your receipts.'),
+                style: const TextStyle(color: BE.muted)),
           ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrderScreen())),
-            child: Text(tr('Commander du gaz', 'Order gas')),
+          Rise(
+            child: Backdrop(
+              radius: BorderRadius.circular(28),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Eyebrow(tr('En cours', 'In progress'), color: const Color(0xFF9DB6E3)),
+                        const SizedBox(height: 8),
+                        Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: tr('Aucune commande\n', 'No order\n')),
+                            TextSpan(text: tr('pour le moment.', 'for now.'), style: serif(27, color: const Color(0xFFBBD2FF))),
+                          ]),
+                          style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800),
+                        ),
+                      ]),
+                    ),
+                    const Floating(child: GasBottle(height: 100, tilt: .1)),
+                  ]),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: BE.blue),
+                    onPressed: () =>
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrderScreen())),
+                    child: Text(tr('Commander du gaz', 'Order gas')),
+                  ),
+                ]),
+              ),
+            ),
           ),
         ] else
           _Tracking(order: active),
