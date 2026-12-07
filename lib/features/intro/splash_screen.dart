@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -112,8 +113,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   const SizedBox(height: 12),
                   Opacity(
                     opacity: _tagline.value,
-                    child: const Text('Livré. Pesé. Sécurisé.',
-                        style: TextStyle(
+                    child: Text(tr('Livré. Pesé. Sécurisé.', 'Delivered. Weighed. Secured.'),
+                        style: const TextStyle(
                             color: Color(0xFFC7D6F3), fontSize: 16, letterSpacing: .4)),
                   ),
                   const Spacer(flex: 4),

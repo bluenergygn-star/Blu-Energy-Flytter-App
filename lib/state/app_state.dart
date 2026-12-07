@@ -1,3 +1,4 @@
+import '../core/i18n.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -136,8 +137,8 @@ class AppState extends ChangeNotifier {
 
   void _onWentOffline() {
     if (session == null) return;
-    notify(NotifKind.offline, 'Vous êtes hors ligne',
-        'Vous pouvez continuer à travailler : tout est gardé sur le téléphone et envoyé au retour du réseau.',
+    notify(NotifKind.offline, tr('Vous êtes hors ligne', 'You are offline'),
+        tr('Vous pouvez continuer à travailler : tout est gardé sur le téléphone et envoyé au retour du réseau.', 'You can keep working: everything is saved on the phone and sent when the network returns.'),
         silent: true);
   }
 
@@ -244,29 +245,29 @@ class AppState extends ChangeNotifier {
     await store.setWelcomed(s.phone);
     switch (s.role) {
       case Role.client:
-        notify(NotifKind.info, 'Bienvenue sur blue energy',
-            'Vous serez prévenu ici à chaque étape : commande confirmée, livreur affecté, bouteille préparée, livraison.',
+        notify(NotifKind.info, tr('Bienvenue sur blue energy', 'Welcome to blue energy'),
+            tr('Vous serez prévenu ici à chaque étape : commande confirmée, livreur affecté, bouteille préparée, livraison.', 'You will be notified here at every step: order confirmed, driver assigned, bottle prepared, delivery.'),
             banner: false);
       case Role.driver:
         if (!api.isDemo) break;
         final todo = coursesTodo;
         if (todo > 0) {
           final first = courses.firstWhere((c) => c.status != 'done' && c.status != 'failed');
-          notify(NotifKind.courseAssigned, '$todo course${todo > 1 ? 's' : ''} vous attendent',
-              'Première course : ${first.ref} · ${first.clientName} (${first.area}), créneau ${first.slot}.',
+          notify(NotifKind.courseAssigned, tr('$todo course${todo > 1 ? 's' : ''} vous attendent', '$todo run${todo > 1 ? 's are' : ' is'} waiting for you'),
+              tr('Première course : ${first.ref} · ${first.clientName} (${first.area}), créneau ${first.slot}.', 'First run: ${first.ref} · ${first.clientName} (${first.area}), time slot ${trv(first.slot)}.'),
               ref: first.ref, banner: false);
         }
       case Role.vendor:
         if (!api.isDemo) break;
         final r = restock;
         if (r != null) {
-          notify(NotifKind.restockOnTheWay, 'Réassort en route',
-              '${r.ref} · ${r.expected.length} bouteilles ${r.format.label} depuis ${r.from}.',
+          notify(NotifKind.restockOnTheWay, tr('Réassort en route', 'Restock on the way'),
+              tr('${r.ref} · ${r.expected.length} bouteilles ${r.format.label} depuis ${r.from}.', '${r.ref} · ${r.expected.length} × ${r.format.label} bottles from ${r.from}.'),
               ref: r.ref, banner: false);
         }
         for (final f in BottleFormat.values.where(stock.low)) {
-          notify(NotifKind.lowStock, 'Stock bas · ${f.label}',
-              '${stock.full(f)} pleine(s) en stock, seuil ${stock.threshold(f)}. Demandez un réassort.',
+          notify(NotifKind.lowStock, tr('Stock bas · ${f.label}', 'Low stock · ${f.label}'),
+              tr('${stock.full(f)} pleine(s) en stock, seuil ${stock.threshold(f)}. Demandez un réassort.', '${stock.full(f)} full in stock, threshold ${stock.threshold(f)}. Request a restock.'),
               banner: false);
         }
     }
@@ -283,8 +284,8 @@ class AppState extends ChangeNotifier {
         if (o != null && o.sync != SyncStatus.pending && o.status != OrderStatus.delivered) {
           advanceOrderDemo(o);
         } else {
-          notify(NotifKind.info, 'Pensez à votre prochaine bouteille',
-              'D\'après vos habitudes, votre bouteille sera bientôt vide. Commandez en deux gestes.');
+          notify(NotifKind.info, tr('Pensez à votre prochaine bouteille', 'Think about your next bottle'),
+              tr('D\'après vos habitudes, votre bouteille sera bientôt vide. Commandez en deux gestes.', 'Based on your habits, your bottle will soon be empty. Order in two taps.'));
         }
       case Role.driver:
         if (step == 0) {
@@ -302,21 +303,21 @@ class AppState extends ChangeNotifier {
             status: 'toPrepare',
           );
           courses.add(c);
-          notify(NotifKind.courseAssigned, 'Nouvelle course',
-              '${c.ref} · ${c.clientName} (${c.area}), créneau ${c.slot}.', ref: c.ref);
+          notify(NotifKind.courseAssigned, tr('Nouvelle course', 'New run'),
+              tr('${c.ref} · ${c.clientName} (${c.area}), créneau ${c.slot}.', '${c.ref} · ${c.clientName} (${c.area}), time slot ${trv(c.slot)}.'), ref: c.ref);
         } else if (step == 1) {
           final open = courses.where((c) => c.status == 'toPrepare' || c.status == 'ready');
           if (open.isEmpty) {
-            notify(NotifKind.message, 'Message du dispatch', 'Bonne tournée ! Appelez-nous en cas de blocage.');
+            notify(NotifKind.message, tr('Message du dispatch', 'Message from dispatch'), tr('Bonne tournée ! Appelez-nous en cas de blocage.', 'Have a good round! Call us if you get stuck.'));
           } else {
             final c = open.last;
             c.status = 'failed';
-            notify(NotifKind.courseCancelled, 'Course annulée',
-                '${c.ref} · ${c.clientName} a annulé sa commande. Elle est retirée de votre liste.',
+            notify(NotifKind.courseCancelled, tr('Course annulée', 'Run cancelled'),
+                tr('${c.ref} · ${c.clientName} a annulé sa commande. Elle est retirée de votre liste.', '${c.ref} · ${c.clientName} cancelled the order. It has been removed from your list.'),
                 ref: c.ref);
           }
         } else {
-          notify(NotifKind.message, 'Message du dispatch', 'Pensez à scanner la bouteille vide reprise chez le client.');
+          notify(NotifKind.message, tr('Message du dispatch', 'Message from dispatch'), tr('Pensez à scanner la bouteille vide reprise chez le client.', 'Remember to scan the empty bottle collected from the customer.'));
         }
       case Role.vendor:
         if (step == 3) {
@@ -324,15 +325,15 @@ class AppState extends ChangeNotifier {
         } else if (step == 0) {
           restock ??= MockData.vendorRestock();
           final r = restock!;
-          notify(NotifKind.restockOnTheWay, 'Réassort en route',
-              '${r.ref} · ${r.expected.length} bouteilles ${r.format.label} depuis ${r.from}. Scannez-les à l\'arrivée.',
+          notify(NotifKind.restockOnTheWay, tr('Réassort en route', 'Restock on the way'),
+              tr('${r.ref} · ${r.expected.length} bouteilles ${r.format.label} depuis ${r.from}. Scannez-les à l\'arrivée.', '${r.ref} · ${r.expected.length} × ${r.format.label} bottles from ${r.from}. Scan them on arrival.'),
               ref: r.ref);
         } else if (step == 1) {
-          notify(NotifKind.saleRejected, 'Vente refusée par le dashboard',
-              'BLU-12K-003902 : bouteille bloquée (en attente de requalification). Reprenez-la au client.');
+          notify(NotifKind.saleRejected, tr('Vente refusée par le dashboard', 'Sale rejected by the dashboard'),
+              tr('BLU-12K-003902 : bouteille bloquée (en attente de requalification). Reprenez-la au client.', 'BLU-12K-003902: bottle blocked (awaiting requalification). Take it back from the customer.'));
         } else {
-          notify(NotifKind.stockGap, 'Écart de stock constaté',
-              'La clôture d\'hier montre 2 bouteilles de différence avec le dépôt. Recomptez avant la clôture du jour.');
+          notify(NotifKind.stockGap, tr('Écart de stock constaté', 'Stock gap detected'),
+              tr('La clôture d\'hier montre 2 bouteilles de différence avec le dépôt. Recomptez avant la clôture du jour.', 'Yesterday’s closing shows a 2-bottle difference with the depot. Recount before today’s closing.'));
         }
     }
     notifyListeners();
@@ -404,6 +405,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setLanguage(String code) {
+    appLanguage.value = code;
+    store.writeLanguage(code);
+  }
+
   void setSimulateOffline(bool v) {
     simulateOffline = v;
     notifyListeners();
@@ -447,8 +453,8 @@ class AppState extends ChangeNotifier {
         // Ce qui a été fait hors ligne vient d'arriver au dashboard.
         if (_hadOfflineWork && sent > 0) {
           _hadOfflineWork = false;
-          notify(NotifKind.syncDone, 'Envois synchronisés',
-              '$sent action${sent > 1 ? 's' : ''} gardée${sent > 1 ? 's' : ''} sur le téléphone ${sent > 1 ? 'ont' : 'a'} été envoyée${sent > 1 ? 's' : ''} au dashboard.');
+          notify(NotifKind.syncDone, tr('Envois synchronisés', 'Items synced'),
+              tr('$sent action${sent > 1 ? 's' : ''} gardée${sent > 1 ? 's' : ''} sur le téléphone ${sent > 1 ? 'ont' : 'a'} été envoyée${sent > 1 ? 's' : ''} au dashboard.', '$sent action${sent > 1 ? 's' : ''} saved on the phone ${sent > 1 ? 'have' : 'has'} been sent to the dashboard.'));
         }
       }
       await store.writeSales(sales);
@@ -468,11 +474,11 @@ class AppState extends ChangeNotifier {
           s.sync = refusal == null ? SyncStatus.synced : SyncStatus.rejected;
           s.rejectReason = refusal;
           if (refusal == null) {
-            notify(NotifKind.saleDone, 'Vente enregistrée',
-                '${s.bottleCode} · ${gnf(s.amount, withUnit: true)} reçue par le dashboard.',
+            notify(NotifKind.saleDone, tr('Vente enregistrée', 'Sale saved'),
+                tr('${s.bottleCode} · ${gnf(s.amount, withUnit: true)} reçue par le dashboard.', '${s.bottleCode} · ${gnf(s.amount, withUnit: true)} received by the dashboard.'),
                 ref: s.bottleCode, silent: true);
           } else {
-            notify(NotifKind.saleRejected, 'Vente refusée par le dashboard',
+            notify(NotifKind.saleRejected, tr('Vente refusée par le dashboard', 'Sale rejected by the dashboard'),
                 '${s.bottleCode} : $refusal', ref: s.bottleCode);
           }
         }
@@ -482,12 +488,12 @@ class AppState extends ChangeNotifier {
         if (o.ref == a.payload['ref']) {
           o.sync = refusal == null ? SyncStatus.synced : SyncStatus.rejected;
           if (refusal == null) {
-            notify(NotifKind.orderConfirmed, 'Commande confirmée',
-                'Votre commande ${o.ref} (${o.format.label}) est bien reçue. Un livreur va vous être affecté.',
+            notify(NotifKind.orderConfirmed, tr('Commande confirmée', 'Order confirmed'),
+                tr('Votre commande ${o.ref} (${o.format.label}) est bien reçue. Un livreur va vous être affecté.', 'Your order ${o.ref} (${o.format.label}) has been received. A driver will be assigned to you.'),
                 ref: o.ref);
           } else {
             o.status = OrderStatus.cancelled;
-            notify(NotifKind.orderCancelled, 'Commande refusée', '${o.ref} : $refusal', ref: o.ref);
+            notify(NotifKind.orderCancelled, tr('Commande refusée', 'Order rejected'), '${o.ref} : $refusal', ref: o.ref);
           }
         }
       }
@@ -496,7 +502,7 @@ class AppState extends ChangeNotifier {
       for (final o in orders) {
         if (o.ref == a.payload['ref']) {
           o.status = OrderStatus.values.asNameMap()[a.payload['previous']] ?? OrderStatus.assigned;
-          notify(NotifKind.info, 'Annulation impossible', '${o.ref} : $refusal', ref: o.ref);
+          notify(NotifKind.info, tr('Annulation impossible', 'Cancellation not possible'), '${o.ref} : $refusal', ref: o.ref);
         }
       }
     } else if (a.type == 'confirm' && refusal != null) {
@@ -504,10 +510,10 @@ class AppState extends ChangeNotifier {
       for (final o in orders) {
         if (o.ref == a.payload['ref'] && o.status == OrderStatus.closed) o.status = OrderStatus.delivered;
       }
-      notify(NotifKind.info, 'Bouteille à vérifier', '${a.payload['ref']} : $refusal',
+      notify(NotifKind.info, tr('Bouteille à vérifier', 'Bottle to check'), '${a.payload['ref']} : $refusal',
           ref: a.payload['ref'] as String?);
     } else if (a.type == 'delivery' && refusal != null) {
-      notify(NotifKind.courseFailed, 'Livraison refusée par le dashboard',
+      notify(NotifKind.courseFailed, tr('Livraison refusée par le dashboard', 'Delivery rejected by the dashboard'),
           '${a.payload['ref']} : $refusal', ref: a.payload['ref'] as String?);
     }
   }
@@ -548,8 +554,8 @@ class AppState extends ChangeNotifier {
     orders.add(o);
     await store.writeOrders(orders);
     if (!online) {
-      notify(NotifKind.orderQueued, 'Commande gardée sur le téléphone',
-          '$ref sera envoyée dès le retour du réseau. Vous serez prévenu à sa confirmation.',
+      notify(NotifKind.orderQueued, tr('Commande gardée sur le téléphone', 'Order kept on the phone'),
+          tr('$ref sera envoyée dès le retour du réseau. Vous serez prévenu à sa confirmation.', '$ref will be sent when the network returns. You will be notified once it is confirmed.'),
           ref: ref);
     }
     await _enqueue('order', {...o.toJson(), ...type.serverJson(), 'site': o.siteId, 'phone': session?.phone},
@@ -634,42 +640,42 @@ class AppState extends ChangeNotifier {
     store.writeOrders(orders);
     switch (next) {
       case OrderStatus.assigned:
-        notify(NotifKind.orderAssigned, 'Livreur affecté',
-            '${o.driverName ?? 'Un livreur'} va préparer votre commande ${o.ref}.', ref: o.ref);
+        notify(NotifKind.orderAssigned, tr('Livreur affecté', 'Driver assigned'),
+            tr('${o.driverName ?? 'Un livreur'} va préparer votre commande ${o.ref}.', '${o.driverName ?? 'A driver'} is going to prepare your order ${o.ref}.'), ref: o.ref);
       case OrderStatus.prepared:
         if (o.type.isPurchase) {
-          notify(NotifKind.orderPrepared, 'Commande prête à retirer',
-              '${o.type.what(o.format)} vous attend au point de vente. Présentez le numéro ${o.ref}.',
+          notify(NotifKind.orderPrepared, tr('Commande prête à retirer', 'Order ready for pickup'),
+              tr('${o.type.what(o.format)} vous attend au point de vente. Présentez le numéro ${o.ref}.', '${o.type.what(o.format)} is waiting for you at the point of sale. Show number ${o.ref}.'),
               ref: o.ref);
         } else if (o.type.isEquipment) {
-          notify(NotifKind.orderPrepared, 'Matériel préparé',
-              '${o.type.what(o.format)} est prêt à partir.', ref: o.ref);
+          notify(NotifKind.orderPrepared, tr('Matériel préparé', 'Equipment prepared'),
+              tr('${o.type.what(o.format)} est prêt à partir.', '${o.type.what(o.format)} is ready to leave.'), ref: o.ref);
         } else {
-          notify(NotifKind.orderPrepared, 'Bouteille préparée',
-              'Votre ${o.format.label}${o.bottleCode == null ? '' : ' (${o.bottleCode})'} est prête à partir.',
+          notify(NotifKind.orderPrepared, tr('Bouteille préparée', 'Bottle prepared'),
+              tr('Votre ${o.format.label}${o.bottleCode == null ? '' : ' (${o.bottleCode})'} est prête à partir.', 'Your ${o.format.label}${o.bottleCode == null ? '' : ' (${o.bottleCode})'} is ready to leave.'),
               ref: o.ref);
         }
       case OrderStatus.onTheWay:
-        notify(NotifKind.orderOnTheWay, 'Votre livreur est en route',
-            '${o.driverName ?? 'Le livreur'} arrive vers ${hhmm(o.createdAt.add(const Duration(minutes: 90)))}. Gardez votre téléphone près de vous.',
+        notify(NotifKind.orderOnTheWay, tr('Votre livreur est en route', 'Your driver is on the way'),
+            tr('${o.driverName ?? 'Le livreur'} arrive vers ${hhmm(o.createdAt.add(const Duration(minutes: 90)))}. Gardez votre téléphone près de vous.', '${o.driverName ?? 'The driver'} will arrive around ${hhmm(o.createdAt.add(const Duration(minutes: 90)))}. Keep your phone close.'),
             ref: o.ref);
       case OrderStatus.delivered:
-        notify(NotifKind.orderDelivered, 'Livraison effectuée',
+        notify(NotifKind.orderDelivered, tr('Livraison effectuée', 'Delivery made'),
             o.type.isGas
-                ? 'Bouteille pesée : ${kg(o.weighed ?? o.format.weight)}. Scannez la collerette pour confirmer.'
-                : '${o.type.what(o.format)} est livré. Vérifiez la pièce avant de signer.',
+                ? tr('Bouteille pesée : ${kg(o.weighed ?? o.format.weight)}. Scannez la collerette pour confirmer.', 'Bottle weighed: ${kg(o.weighed ?? o.format.weight)}. Scan the collar to confirm.')
+                : tr('${o.type.what(o.format)} est livré. Vérifiez la pièce avant de signer.', '${o.type.what(o.format)} has been delivered. Check the part before signing.'),
             ref: o.ref);
       case OrderStatus.closed:
-        notify(NotifKind.orderClosed, 'Merci !',
-            'Livraison de ${o.ref} confirmée. Votre reçu vous est envoyé par WhatsApp.',
+        notify(NotifKind.orderClosed, tr('Merci !', 'Thank you!'),
+            tr('Livraison de ${o.ref} confirmée. Votre reçu vous est envoyé par WhatsApp.', 'Delivery of ${o.ref} confirmed. Your receipt is sent by WhatsApp.'),
             ref: o.ref, silent: true);
       case OrderStatus.failed:
-        notify(NotifKind.orderFailed, 'Livraison non aboutie',
-            'Nous n\'avons pas pu vous livrer ${o.ref}. Le dispatch vous rappelle pour reprogrammer.',
+        notify(NotifKind.orderFailed, tr('Livraison non aboutie', 'Delivery not completed'),
+            tr('Nous n\'avons pas pu vous livrer ${o.ref}. Le dispatch vous rappelle pour reprogrammer.', 'We could not deliver ${o.ref}. Dispatch will call you to reschedule.'),
             ref: o.ref);
       case OrderStatus.cancelled:
-        notify(NotifKind.orderCancelled, 'Commande annulée',
-            'Votre commande ${o.ref} est annulée. Aucun paiement n\'est demandé.',
+        notify(NotifKind.orderCancelled, tr('Commande annulée', 'Order cancelled'),
+            tr('Votre commande ${o.ref} est annulée. Aucun paiement n\'est demandé.', 'Your order ${o.ref} is cancelled. No payment is due.'),
             ref: o.ref, silent: true);
       case OrderStatus.received:
         break;
@@ -701,8 +707,8 @@ class AppState extends ChangeNotifier {
   Future<void> reportWrongBottle(GasOrder o, String scanned) async {
     o.scannedBottle = scanned.trim().toUpperCase();
     await store.writeOrders(orders);
-    notify(NotifKind.info, 'Signalement envoyé',
-        '${o.ref} : la bouteille scannée (${o.scannedBottle}) ne correspond pas à votre commande. Le dispatch vous rappelle.',
+    notify(NotifKind.info, tr('Signalement envoyé', 'Report sent'),
+        tr('${o.ref} : la bouteille scannée (${o.scannedBottle}) ne correspond pas à votre commande. Le dispatch vous rappelle.', '${o.ref}: the scanned bottle (${o.scannedBottle}) does not match your order. Dispatch will call you back.'),
         ref: o.ref, silent: true);
     await _enqueue('confirm', {'ref': o.ref, 'bottle': o.scannedBottle, 'expected': o.bottleCode},
         id: 'confirm-${o.ref}-${o.scannedBottle}');
@@ -796,8 +802,8 @@ class AppState extends ChangeNotifier {
     c.receiptSent = true;
     c.status = 'done';
     c.closedAt = DateTime.now();
-    notify(NotifKind.courseDone, 'Course clôturée',
-        '${c.ref} · ${c.clientName}${c.weight == null ? '' : ' · ${kg(c.weight!)}'}. Reçu envoyé par WhatsApp.',
+    notify(NotifKind.courseDone, tr('Course clôturée', 'Run closed'),
+        tr('${c.ref} · ${c.clientName}${c.weight == null ? '' : ' · ${kg(c.weight!)}'}. Reçu envoyé par WhatsApp.', '${c.ref} · ${c.clientName}${c.weight == null ? '' : ' · ${kg(c.weight!)}'}. Receipt sent by WhatsApp.'),
         ref: c.ref, silent: true);
     notifyListeners();
     await _enqueue('delivery', {
@@ -816,8 +822,8 @@ class AppState extends ChangeNotifier {
     c.receiptSent = true;
     c.status = 'done';
     c.closedAt = DateTime.now();
-    notify(NotifKind.courseDone, 'Livraison de matériel faite',
-        '${c.ref} · ${c.clientName} : ${c.type.what(c.format)} remis. Reçu envoyé par WhatsApp.',
+    notify(NotifKind.courseDone, tr('Livraison de matériel faite', 'Equipment delivery done'),
+        tr('${c.ref} · ${c.clientName} : ${c.type.what(c.format)} remis. Reçu envoyé par WhatsApp.', '${c.ref} · ${c.clientName}: ${c.type.what(c.format)} handed over. Receipt sent by WhatsApp.'),
         ref: c.ref, silent: true);
     notifyListeners();
     await _enqueue('delivery', {
@@ -831,8 +837,8 @@ class AppState extends ChangeNotifier {
   void failCourse(Course c, String reason) {
     c.status = 'failed';
     c.closedAt = DateTime.now();
-    notify(NotifKind.courseFailed, 'Course renvoyée au dispatch',
-        '${c.ref} · ${c.clientName} : $reason', ref: c.ref, silent: true);
+    notify(NotifKind.courseFailed, tr('Course renvoyée au dispatch', 'Run sent back to dispatch'),
+        '${c.ref} · ${c.clientName} : ${trv(reason)}', ref: c.ref, silent: true);
     notifyListeners();
     _enqueue('delivery', {'ref': c.ref, 'failed': reason}, id: 'fail-${c.ref}');
   }
@@ -951,11 +957,11 @@ class AppState extends ChangeNotifier {
   String? checkSaleBottle(String code) {
     final c = code.trim().toUpperCase();
     final f = formatFromCode(c);
-    if (f == null) return 'Ce QR n\'est pas une collerette blue energy.';
+    if (f == null) return tr('Ce QR n\'est pas une collerette blue energy.', 'This QR code is not a blue energy collar.');
     if (sales.any((s) => s.bottleCode == c && s.sync != SyncStatus.rejected)) {
-      return 'Cette bouteille a déjà été vendue.';
+      return tr('Cette bouteille a déjà été vendue.', 'This bottle has already been sold.');
     }
-    if (stock.full(f) <= 0) return 'Plus de bouteille ${f.label} pleine en stock.';
+    if (stock.full(f) <= 0) return tr('Plus de bouteille ${f.label} pleine en stock.', 'No full ${f.label} bottle left in stock.');
     return null;
   }
 
@@ -998,8 +1004,8 @@ class AppState extends ChangeNotifier {
     await store.writeSales(sales);
     await store.writeStock(stock);
     if (!wasLow && stock.low(f)) {
-      notify(NotifKind.lowStock, 'Stock bas · ${f.label}',
-          '${stock.full(f)} pleine(s) restante(s), seuil ${stock.threshold(f)}. Demandez un réassort.');
+      notify(NotifKind.lowStock, tr('Stock bas · ${f.label}', 'Low stock · ${f.label}'),
+          tr('${stock.full(f)} pleine(s) restante(s), seuil ${stock.threshold(f)}. Demandez un réassort.', '${stock.full(f)} full left, threshold ${stock.threshold(f)}. Request a restock.'));
     }
     await _enqueue('sale', sale.toJson(), id: sale.id);
     return sale;
@@ -1047,7 +1053,7 @@ class AppState extends ChangeNotifier {
       entry(p, s.customerName).sales.add(s);
     }
     for (final c in byPhone.values) {
-      if (c.name.isEmpty) c.name = 'Client +224 ${c.phone}';
+      if (c.name.isEmpty) c.name = tr('Client +224 ${c.phone}', 'Customer +224 ${c.phone}');
       c.orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       c.sales.sort((a, b) => b.scannedAt.compareTo(a.scannedAt));
     }
@@ -1063,17 +1069,17 @@ class AppState extends ChangeNotifier {
     if (next == OrderStatus.assigned) o.driverName ??= 'Mamadou Diallo';
     if (next == OrderStatus.delivered || next == OrderStatus.closed) o.deliveredAt ??= DateTime.now();
     final (title, body) = switch (next) {
-      OrderStatus.assigned => ('Livreur affecté', '${o.ref} : ${o.driverName ?? 'un livreur'} prend la commande de ${o.clientName}.'),
+      OrderStatus.assigned => (tr('Livreur affecté', 'Driver assigned'), tr('${o.ref} : ${o.driverName ?? 'un livreur'} prend la commande de ${o.clientName}.', '${o.ref}: ${o.driverName ?? 'a driver'} is taking ${o.clientName}’s order.')),
       OrderStatus.prepared => o.type.isPurchase
-          ? ('Commande à remettre', '${o.ref} : ${o.type.what(o.format)} est prêt pour ${o.clientName}, qui vient le retirer.')
-          : ('Commande préparée', '${o.ref} : ${o.type.isGas ? 'la bouteille ${o.format.label}' : o.type.what(o.format)} de ${o.clientName} est prête.'),
-      OrderStatus.onTheWay => ('Commande en route', '${o.ref} : ${o.driverName ?? 'le livreur'} est parti chez ${o.clientName}.'),
+          ? (tr('Commande à remettre', 'Order to hand over'), tr('${o.ref} : ${o.type.what(o.format)} est prêt pour ${o.clientName}, qui vient le retirer.', '${o.ref}: ${o.type.what(o.format)} is ready for ${o.clientName}, who will pick it up.'))
+          : (tr('Commande préparée', 'Order prepared'), tr('${o.ref} : ${o.type.isGas ? 'la bouteille ${o.format.label}' : o.type.what(o.format)} de ${o.clientName} est prête.', '${o.ref}: ${o.clientName}’s ${o.type.isGas ? '${o.format.label} bottle' : o.type.what(o.format)} is ready.')),
+      OrderStatus.onTheWay => (tr('Commande en route', 'Order on the way'), tr('${o.ref} : ${o.driverName ?? 'le livreur'} est parti chez ${o.clientName}.', '${o.ref}: ${o.driverName ?? 'the driver'} has left for ${o.clientName}.')),
       OrderStatus.delivered || OrderStatus.closed => o.type.isPurchase
-          ? ('Commande remise', '${o.ref} : ${o.clientName} a retiré ${o.type.what(o.format)}.')
-          : ('Commande livrée', '${o.ref} : ${o.clientName} est livré(e).'),
-      OrderStatus.cancelled => ('Commande annulée', '${o.ref} : ${o.clientName} a annulé sa commande.'),
-      OrderStatus.failed => ('Livraison non aboutie', '${o.ref} : la livraison chez ${o.clientName} n\'a pas abouti.'),
-      OrderStatus.received => ('Commande reçue', '${o.ref} · ${o.type.label} : ${o.clientName}, ${o.type.what(o.format)}.'),
+          ? (tr('Commande remise', 'Order handed over'), tr('${o.ref} : ${o.clientName} a retiré ${o.type.what(o.format)}.', '${o.ref}: ${o.clientName} picked up ${o.type.what(o.format)}.'))
+          : (tr('Commande livrée', 'Order delivered'), tr('${o.ref} : ${o.clientName} est livré(e).', '${o.ref}: ${o.clientName} has received the delivery.')),
+      OrderStatus.cancelled => (tr('Commande annulée', 'Order cancelled'), tr('${o.ref} : ${o.clientName} a annulé sa commande.', '${o.ref}: ${o.clientName} cancelled the order.')),
+      OrderStatus.failed => (tr('Livraison non aboutie', 'Delivery not completed'), tr('${o.ref} : la livraison chez ${o.clientName} n\'a pas abouti.', '${o.ref}: the delivery to ${o.clientName} was not completed.')),
+      OrderStatus.received => (tr('Commande reçue', 'Order received'), '${o.ref} · ${o.type.label} : ${o.clientName}, ${o.type.what(o.format)}.'),
     };
     notify(NotifKind.siteOrder, title, body, ref: o.ref);
     unawaited(store.writeSiteOrders(siteOrders));
@@ -1124,10 +1130,10 @@ class AppState extends ChangeNotifier {
   /// Retourne un message si le scan n'appartient pas au bon de réassort.
   String? scanRestockBottle(String code) {
     final r = restock;
-    if (r == null) return 'Aucun réassort en cours.';
+    if (r == null) return tr('Aucun réassort en cours.', 'No restock in progress.');
     final c = code.trim().toUpperCase();
-    if (!r.expected.contains(c)) return 'Bouteille absente du bon ${r.ref}.';
-    if (r.scanned.contains(c)) return 'Déjà scannée.';
+    if (!r.expected.contains(c)) return tr('Bouteille absente du bon ${r.ref}.', 'Bottle not on note ${r.ref}.');
+    if (r.scanned.contains(c)) return tr('Déjà scannée.', 'Already scanned.');
     r.scanned.add(c);
     notifyListeners();
     return null;
@@ -1140,10 +1146,10 @@ class AppState extends ChangeNotifier {
     final missing = r.expected.where((e) => !r.scanned.contains(e)).length;
     notify(
         NotifKind.restockReceived,
-        missing == 0 ? 'Réassort réceptionné' : 'Réassort incomplet',
+        missing == 0 ? tr('Réassort réceptionné', 'Restock received') : tr('Réassort incomplet', 'Incomplete restock'),
         missing == 0
-            ? '${r.ref} · ${r.scanned.length} bouteilles ${r.format.label} ajoutées au stock.'
-            : '${r.ref} · ${r.scanned.length} reçues, $missing manquante(s) signalée(s) au dépôt.',
+            ? tr('${r.ref} · ${r.scanned.length} bouteilles ${r.format.label} ajoutées au stock.', '${r.ref} · ${r.scanned.length} × ${r.format.label} bottles added to stock.')
+            : tr('${r.ref} · ${r.scanned.length} reçues, $missing manquante(s) signalée(s) au dépôt.', '${r.ref} · ${r.scanned.length} received, $missing missing and reported to the depot.'),
         ref: r.ref,
         silent: true);
     stock.addFull(r.format, r.scanned.length);
@@ -1164,8 +1170,8 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> requestRestock(BottleFormat f, int qty) {
-    notify(NotifKind.restockRequested, 'Demande de réassort envoyée',
-        '$qty bouteilles ${f.label} demandées au dépôt. Vous serez prévenu quand le réassort part.',
+    notify(NotifKind.restockRequested, tr('Demande de réassort envoyée', 'Restock request sent'),
+        tr('$qty bouteilles ${f.label} demandées au dépôt. Vous serez prévenu quand le réassort part.', '$qty × ${f.label} bottles requested from the depot. You will be notified when the restock leaves.'),
         silent: true);
     return _enqueue('restock', {'request': true, 'site': siteId, 'format': f.name, 'qty': qty});
   }
@@ -1173,8 +1179,8 @@ class AppState extends ChangeNotifier {
   Future<void> reportEquipment(Equipment e, String note) async {
     e.ok = false;
     await store.writeEquipment(equipment);
-    notify(NotifKind.equipmentReported, 'Signalement transmis',
-        '${e.name}${note.isEmpty ? '' : ' : $note'}. Le dashboard est prévenu.',
+    notify(NotifKind.equipmentReported, tr('Signalement transmis', 'Report sent'),
+        tr('${e.name}${note.isEmpty ? '' : ' : $note'}. Le dashboard est prévenu.', '${trv(e.name)}${note.isEmpty ? '' : ': $note'}. The dashboard has been alerted.'),
         silent: true);
     await _enqueue('restock', {'equipment': e.id, 'site': siteId, 'note': note});
   }
@@ -1185,15 +1191,15 @@ class AppState extends ChangeNotifier {
     e.quantity--;
     await store.writeEquipment(equipment);
     if (!wasLow && e.low) {
-      notify(NotifKind.lowStock, 'Stock bas · ${e.name}',
-          '${e.quantity} en stock, seuil ${e.threshold}. Pensez à le demander au prochain réassort.');
+      notify(NotifKind.lowStock, tr('Stock bas · ${e.name}', 'Low stock · ${trv(e.name)}'),
+          tr('${e.quantity} en stock, seuil ${e.threshold}. Pensez à le demander au prochain réassort.', '${e.quantity} in stock, threshold ${e.threshold}. Remember to ask for it at the next restock.'));
     }
     await _enqueue('sale', {'accessory': e.id, 'site': siteId, 'at': DateTime.now().toIso8601String()});
   }
 
   Future<void> closeDay() {
-    notify(NotifKind.dayClosed, 'Journée clôturée',
-        '${salesToday.length} vente(s) · ${gnf(revenueToday, withUnit: true)}. Le bilan est envoyé au dashboard.',
+    notify(NotifKind.dayClosed, tr('Journée clôturée', 'Day closed'),
+        tr('${salesToday.length} vente(s) · ${gnf(revenueToday, withUnit: true)}. Le bilan est envoyé au dashboard.', '${salesToday.length} sale(s) · ${gnf(revenueToday, withUnit: true)}. The summary is sent to the dashboard.'),
         silent: true);
     return _enqueue('sale', {
       'closeDay': true,

@@ -1,3 +1,4 @@
+import '../core/i18n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -16,10 +17,10 @@ class PushService {
   /// Appelé quand l'utilisateur touche une notification du système.
   VoidCallback? onOpen;
 
-  static const _channel = AndroidNotificationDetails(
+  static AndroidNotificationDetails get _channel => AndroidNotificationDetails(
     'blue_energy_events',
-    'Activité blue energy',
-    channelDescription: 'Commandes, livraisons, stock et réassorts',
+    tr('Activité blue energy', 'blue energy activity'),
+    channelDescription: tr('Commandes, livraisons, stock et réassorts', 'Orders, deliveries, stock and restocks'),
     importance: Importance.high,
     priority: Priority.high,
   );
@@ -66,9 +67,9 @@ class PushService {
         id: n.id.hashCode & 0x7fffffff,
         title: n.title,
         body: n.body,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: _channel,
-          iOS: DarwinNotificationDetails(),
+          iOS: const DarwinNotificationDetails(),
         ),
       );
     } catch (e) {

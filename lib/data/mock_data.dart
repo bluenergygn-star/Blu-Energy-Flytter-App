@@ -1,3 +1,4 @@
+import '../core/i18n.dart';
 import 'models.dart';
 
 /// Données de démonstration, reprises des maquettes 2026.
@@ -415,26 +416,26 @@ class MockData {
     ];
   }
 
-  static const supportChat = <ChatMessage>[
-    ChatMessage('Bonjour Aïssatou. Que souhaitez-vous ?', mine: false, time: '13:55'),
+  static List<ChatMessage> get supportChat => [
+    ChatMessage(tr('Bonjour Aïssatou. Que souhaitez-vous ?', 'Hello Aïssatou. How can we help?'), mine: false, time: '13:55'),
     ChatMessage(
-        'Bonjour, je voudrais livrer ma prochaine commande chez ma sœur à Taouyah.',
+        tr('Bonjour, je voudrais livrer ma prochaine commande chez ma sœur à Taouyah.', 'Hello, I would like my next order delivered to my sister’s in Taouyah.'),
         mine: true,
         time: '13:56'),
     ChatMessage(
-        'C\'est noté. Quel est le repère ? Le livreur enregistrera le point GPS sur place.',
+        tr('C\'est noté. Quel est le repère ? Le livreur enregistrera le point GPS sur place.', 'Noted. What is the landmark? The driver will record the GPS point on site.'),
         mine: false,
         time: '13:57',
-        author: 'Fatou, conseillère'),
-    ChatMessage('Après la mosquée de Taouyah, portail bleu.', mine: true, time: '13:58'),
+        author: tr('Fatou, conseillère', 'Fatou, adviser')),
+    ChatMessage(tr('Après la mosquée de Taouyah, portail bleu.', 'After the Taouyah mosque, blue gate.'), mine: true, time: '13:58'),
   ];
 
-  static const driverChat = <ChatMessage>[
+  static List<ChatMessage> get driverChat => [
     ChatMessage(
-        'Bonjour, je suis à la pharmacie Aïcha. Le portail vert, c\'est à gauche ou à droite ?',
+        tr('Bonjour, je suis à la pharmacie Aïcha. Le portail vert, c\'est à gauche ou à droite ?', 'Hello, I am at the Aïcha pharmacy. Is the green gate on the left or the right?'),
         mine: false,
         time: '14:21'),
-    ChatMessage('À droite, deuxième maison. J\'arrive au portail.', mine: true, time: '14:22'),
-    ChatMessage('D\'accord, je prépare la balance pour la pesée.', mine: false, time: '14:22'),
+    ChatMessage(tr('À droite, deuxième maison. J\'arrive au portail.', 'On the right, second house. I am coming to the gate.'), mine: true, time: '14:22'),
+    ChatMessage(tr('D\'accord, je prépare la balance pour la pesée.', 'OK, I am getting the scale ready for the weighing.'), mine: false, time: '14:22'),
   ];
 }

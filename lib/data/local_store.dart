@@ -47,6 +47,10 @@ class LocalStore {
   bool get onboardingDone => _prefs.getBool(_kOnboarding) ?? false;
   Future<void> writeOnboardingDone(bool v) => _prefs.setBool(_kOnboarding, v);
 
+  // Langue de l'application ('fr' ou 'en') --------------------------------
+  String? get language => _prefs.getString('language');
+  Future<void> writeLanguage(String code) => _prefs.setString('language', code);
+
   // File d'envoi -------------------------------------------------------
   List<PendingAction> readQueue() => _readList(_kQueue, PendingAction.fromJson);
   Future<void> writeQueue(List<PendingAction> q) =>

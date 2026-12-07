@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -25,35 +26,35 @@ class _FloatingChip {
   final Alignment alignment;
 }
 
-const _slides = [
+List<_Slide> get _slides => [
   _Slide(
     icon: Icons.local_shipping_outlined,
-    title: 'Votre gaz, livré chez vous',
-    text: 'Choisissez votre bouteille, indiquez votre adresse et suivez '
-        'votre livreur en temps réel jusqu\'à votre porte.',
+    title: tr('Votre gaz, livré chez vous', 'Your gas, delivered to your home'),
+    text: tr('Choisissez votre bouteille, indiquez votre adresse et suivez '
+        'votre livreur en temps réel jusqu\'à votre porte.', 'Choose your bottle, give your address and follow your driver in real time to your door.'),
     chips: [
-      _FloatingChip(Icons.schedule, 'Livraison en 30 min', ChipTone.lightBlue, Alignment(-.95, -.7)),
-      _FloatingChip(Icons.place_outlined, 'Relais près de vous', ChipTone.green, Alignment(.95, .72)),
+      _FloatingChip(Icons.schedule, tr('Livraison en 30 min', 'Delivery in 30 min'), ChipTone.lightBlue, const Alignment(-.95, -.7)),
+      _FloatingChip(Icons.place_outlined, tr('Relais près de vous', 'Relay near you'), ChipTone.green, const Alignment(.95, .72)),
     ],
   ),
   _Slide(
     icon: Icons.scale_outlined,
-    title: 'Livré. Pesé. Sécurisé.',
-    text: 'Chaque bouteille a son QR de collerette. Le poids est vérifié '
-        'devant vous : vous payez le gaz réellement livré.',
+    title: tr('Livré. Pesé. Sécurisé.', 'Delivered. Weighed. Secured.'),
+    text: tr('Chaque bouteille a son QR de collerette. Le poids est vérifié '
+        'devant vous : vous payez le gaz réellement livré.', 'Each bottle has its own collar QR code. The weight is checked in front of you: you pay for the gas actually delivered.'),
     chips: [
-      _FloatingChip(Icons.qr_code_scanner, 'QR scanné', ChipTone.lightBlue, Alignment(.95, -.72)),
-      _FloatingChip(Icons.verified_outlined, 'Poids vérifié', ChipTone.green, Alignment(-.95, .7)),
+      _FloatingChip(Icons.qr_code_scanner, tr('QR scanné', 'QR scanned'), ChipTone.lightBlue, const Alignment(.95, -.72)),
+      _FloatingChip(Icons.verified_outlined, tr('Poids vérifié', 'Weight checked'), ChipTone.green, const Alignment(-.95, .7)),
     ],
   ),
   _Slide(
     icon: Icons.sync,
-    title: 'Un seul compte, même sans réseau',
-    text: 'Client, livreur ou vendeur : votre numéro ouvre le bon espace. '
-        'Sans connexion, vos actions sont gardées puis envoyées automatiquement.',
+    title: tr('Un seul compte, même sans réseau', 'One account, even without network'),
+    text: tr('Client, livreur ou vendeur : votre numéro ouvre le bon espace. '
+        'Sans connexion, vos actions sont gardées puis envoyées automatiquement.', 'Customer, driver or seller: your number opens the right space. Without a connection, your actions are saved and sent automatically.'),
     chips: [
-      _FloatingChip(Icons.cloud_off_outlined, 'Hors ligne', ChipTone.orange, Alignment(-.95, -.7)),
-      _FloatingChip(Icons.cloud_done_outlined, 'Synchronisé', ChipTone.green, Alignment(.95, .72)),
+      _FloatingChip(Icons.cloud_off_outlined, tr('Hors ligne', 'Offline'), ChipTone.orange, const Alignment(-.95, -.7)),
+      _FloatingChip(Icons.cloud_done_outlined, tr('Synchronisé', 'Synced'), ChipTone.green, const Alignment(.95, .72)),
     ],
   ),
 ];
@@ -125,7 +126,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 FilledButton(
                   onPressed: _next,
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text(_last ? 'Commencer' : 'Suivant'),
+                    Text(_last ? tr('Commencer', 'Get started') : tr('Suivant', 'Next')),
                     const SizedBox(width: 8),
                     Icon(_last ? Icons.check : Icons.arrow_forward, size: 20),
                   ]),
@@ -173,7 +174,7 @@ class _SlideView extends StatelessWidget {
                 child: TextButton(
                   onPressed: onSkip,
                   style: TextButton.styleFrom(foregroundColor: Colors.white70),
-                  child: const Text('Passer', style: TextStyle(fontSize: 14)),
+                  child: Text(tr('Passer', 'Skip'), style: const TextStyle(fontSize: 14)),
                 ),
               ),
               Positioned.fill(

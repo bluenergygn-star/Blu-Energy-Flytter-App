@@ -1,3 +1,4 @@
+import '../core/i18n.dart';
 import 'package:barcode/barcode.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
@@ -20,7 +21,7 @@ class TicketScreen extends StatelessWidget {
     try {
       await Printing.layoutPdf(name: data.fileName, onLayout: (_) => buildTicketPdf(data));
     } catch (e) {
-      if (context.mounted) toast(context, 'Impression impossible : $e', error: true);
+      if (context.mounted) toast(context, tr('Impression impossible : $e', 'Cannot print: $e'), error: true);
     }
   }
 
@@ -28,7 +29,7 @@ class TicketScreen extends StatelessWidget {
     try {
       await Printing.sharePdf(bytes: await buildTicketPdf(data), filename: data.fileName);
     } catch (e) {
-      if (context.mounted) toast(context, 'Partage impossible : $e', error: true);
+      if (context.mounted) toast(context, tr('Partage impossible : $e', 'Cannot share: $e'), error: true);
     }
   }
 
@@ -38,10 +39,10 @@ class TicketScreen extends StatelessWidget {
       backgroundColor: const Color(0xFFE6EAF0),
       appBar: AppBar(
         backgroundColor: const Color(0xFFE6EAF0),
-        title: const Text('Ticket'),
+        title: Text(tr('Ticket', 'Receipt')),
         actions: [
           IconButton(
-            tooltip: 'Imprimer',
+            tooltip: tr('Imprimer', 'Print'),
             icon: const Icon(Icons.print_outlined),
             onPressed: () => _print(context),
           ),
@@ -73,7 +74,7 @@ class TicketScreen extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: () => _share(context),
                 icon: const Icon(Icons.ios_share, size: 19),
-                label: const Text('Partager PDF'),
+                label: Text(tr('Partager PDF', 'Share PDF')),
               ),
             ),
             const SizedBox(width: 12),
@@ -81,7 +82,7 @@ class TicketScreen extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: () => _print(context),
                 icon: const Icon(Icons.print_outlined, size: 19),
-                label: const Text('Imprimer'),
+                label: Text(tr('Imprimer', 'Print')),
               ),
             ),
           ]),
@@ -130,8 +131,8 @@ class TicketPaper extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 1.6, color: BE.text)),
           const SizedBox(height: 2),
-          const Text(TicketData.baseline,
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: BE.muted)),
+          Text(TicketData.baseline,
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: BE.muted)),
           const SizedBox(height: 14),
           for (final (k, v) in data.info)
             Padding(
@@ -142,11 +143,11 @@ class TicketPaper extends StatelessWidget {
               ]),
             ),
           const _Rule(),
-          const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('Description',
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text('Description',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: .8, color: BE.text)),
-            Text('Prix',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: .8, color: BE.text)),
+            Text(tr('Prix', 'Price'),
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: .8, color: BE.text)),
           ]),
           const SizedBox(height: 8),
           for (final l in data.lines)
@@ -165,7 +166,7 @@ class TicketPaper extends StatelessWidget {
                   ),
           const _Rule(),
           Row(children: [
-            Text('Paiement', style: _mono.copyWith(color: BE.muted)),
+            Text(tr('Paiement', 'Payment'), style: _mono.copyWith(color: BE.muted)),
             const Spacer(),
             Text(data.paymentLabel, style: _mono),
           ]),
@@ -201,7 +202,7 @@ class TicketPaper extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 22),
-          Text(data.thanks,
+          Text(trv(data.thanks),
               textAlign: TextAlign.center,
               style: const TextStyle(
                   fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 3, color: BE.text)),
@@ -209,7 +210,7 @@ class TicketPaper extends StatelessWidget {
           _stars(),
           const SizedBox(height: 14),
           if (data.code != null) ...[
-            Text('QR DE LA BOUTEILLE',
+            Text(tr('QR DE LA BOUTEILLE', 'BOTTLE QR CODE'),
                 textAlign: TextAlign.center,
                 style: _mono.copyWith(fontSize: 10, letterSpacing: 1.6, color: BE.muted)),
             const SizedBox(height: 6),

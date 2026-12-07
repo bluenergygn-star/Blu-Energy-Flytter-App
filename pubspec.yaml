@@ -9,6 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Textes des composants Flutter (calendrier, horloge…) en français et en anglais
+  flutter_localizations:
+    sdk: flutter
   cupertino_icons: ^1.0.8
   # Stockage local (mode hors ligne : ventes, commandes, file d'envoi)
   shared_preferences: ^2.3.2

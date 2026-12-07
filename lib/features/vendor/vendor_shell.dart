@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/profile_screen.dart';
@@ -50,9 +51,9 @@ class _VendorShellState extends State<VendorShell> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Horaires d\'ouverture', style: TextStyle(fontSize: 15)),
+                Text(tr('Horaires d\'ouverture', 'Opening hours'), style: const TextStyle(fontSize: 15)),
                 Text(
-                    '${AppScope.of(context).site.opens} – ${AppScope.of(context).site.closes} · ${AppScope.of(context).site.open ? 'Ouvert' : 'Fermé'}',
+                    '${AppScope.of(context).site.opens} – ${AppScope.of(context).site.closes} · ${AppScope.of(context).site.open ? tr('Ouvert', 'Open') : tr('Fermé', 'Closed')}',
                     style: const TextStyle(color: BE.muted, fontSize: 12.5)),
               ]),
             ),
@@ -63,11 +64,11 @@ class _VendorShellState extends State<VendorShell> {
         BeCard(
           onTap: () => Navigator.of(context)
               .push(MaterialPageRoute(builder: (_) => const DaySummaryScreen())),
-          child: const Row(children: [
-            IconBubble(Icons.receipt_long_outlined),
-            SizedBox(width: 12),
-            Expanded(child: Text('Bilan du jour et clôture', style: TextStyle(fontSize: 15))),
-            Icon(Icons.chevron_right, color: BE.faint),
+          child: Row(children: [
+            const IconBubble(Icons.receipt_long_outlined),
+            const SizedBox(width: 12),
+            Expanded(child: Text(tr('Bilan du jour et clôture', 'Day summary and closing'), style: const TextStyle(fontSize: 15))),
+            const Icon(Icons.chevron_right, color: BE.faint),
           ]),
         ),
       ]),
@@ -96,8 +97,8 @@ Future<void> startSaleFlow(BuildContext context) async {
   final app = AppScope.read(context);
   final code = await ScannerScreen.open(
     context,
-    title: 'Scanner une vente',
-    hint: 'Scannez le QR de la collerette de la bouteille vendue',
+    title: tr('Scanner une vente', 'Scan a sale'),
+    hint: tr('Scannez le QR de la collerette de la bouteille vendue', 'Scan the QR code on the collar of the bottle being sold'),
     validator: app.checkSaleBottle,
   );
   if (code == null || !context.mounted) return;

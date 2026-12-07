@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/notifications_screen.dart';
@@ -74,14 +75,14 @@ class VendorHomeScreen extends StatelessWidget {
                     const NotificationBell(dark: true),
                   ]),
                   const SizedBox(height: 14),
-                  const Text('Mon comptoir',
-                      style: TextStyle(
+                  Text(tr('Mon comptoir', 'My counter'),
+                      style: const TextStyle(
                           color: Colors.white, fontSize: 32, fontWeight: FontWeight.w500, letterSpacing: -.5)),
                   const SizedBox(height: 4),
                   Wrap(spacing: 16, children: [
                     _stat('${today.length}', 'ventes'),
                     _stat(gnfShort(app.revenueToday), 'GNF'),
-                    _stat('${app.emptiesToday}', 'vides repris'),
+                    _stat('${app.emptiesToday}', tr('vides repris', 'empties back')),
                   ]),
                   const SizedBox(height: 10),
                   InkWell(
@@ -94,15 +95,15 @@ class VendorHomeScreen extends StatelessWidget {
                       const SizedBox(width: 6),
                       const Icon(Icons.edit_outlined, size: 15, color: Color(0xFFAEB6C2)),
                       const SizedBox(width: 3),
-                      const Text('Horaires',
-                          style: TextStyle(color: Color(0xFFAEB6C2), fontSize: 12.5)),
+                      Text(tr('Horaires', 'Hours'),
+                          style: const TextStyle(color: Color(0xFFAEB6C2), fontSize: 12.5)),
                     ]),
                   ),
                   const SizedBox(height: 14),
                   FilledButton.icon(
                     onPressed: () => startSaleFlow(context),
                     icon: const Icon(Icons.qr_code_scanner),
-                    label: const Text('Scanner une vente'),
+                    label: Text(tr('Scanner une vente', 'Scan a sale')),
                   ),
                 ]),
               ),
@@ -122,18 +123,18 @@ class VendorHomeScreen extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                      '${app.pendingSales} vente(s) gardée(s) sur le téléphone. Elles partiront seules au retour du réseau.',
+                      tr('${app.pendingSales} vente(s) gardée(s) sur le téléphone. Elles partiront seules au retour du réseau.', '${app.pendingSales} sale(s) kept on the phone. They will be sent automatically when the network returns.'),
                       style: const TextStyle(color: Color(0xFF8A5300), fontSize: 13)),
                 ),
               ]),
             ),
           ),
-        SectionTitle('Commandes à suivre', action: 'Tout voir', onAction: onOpenOrders),
+        SectionTitle(tr('Commandes à suivre', 'Orders to follow'), action: tr('Tout voir', 'See all'), onAction: onOpenOrders),
         if (openOrders.isEmpty)
           BeCard(
               onTap: onOpenOrders,
-              child: const Text('Aucune commande en cours pour votre site.',
-                  style: TextStyle(color: BE.muted)))
+              child: Text(tr('Aucune commande en cours pour votre site.', 'No order in progress for your site.'),
+                  style: const TextStyle(color: BE.muted)))
         else
           for (final o in openOrders.take(3))
             Padding(padding: const EdgeInsets.only(bottom: 10), child: SiteOrderTile(order: o)),
@@ -145,15 +146,15 @@ class VendorHomeScreen extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Mes clients', style: TextStyle(fontWeight: FontWeight.w500)),
-                Text('${clientCount == 0 ? 'Aucun' : clientCount} client${clientCount > 1 ? 's' : ''} sur votre site',
+                Text(tr('Mes clients', 'My customers'), style: const TextStyle(fontWeight: FontWeight.w500)),
+                Text(tr('${clientCount == 0 ? 'Aucun' : clientCount} client${clientCount > 1 ? 's' : ''} sur votre site', '${clientCount == 0 ? 'No' : clientCount} customer${clientCount > 1 ? 's' : ''} at your site'),
                     style: const TextStyle(color: BE.muted, fontSize: 12.5)),
               ]),
             ),
             const Icon(Icons.chevron_right, color: BE.faint),
           ]),
         ),
-        SectionTitle('Stock en boutique', action: 'Détails', onAction: onOpenStock),
+        SectionTitle(tr('Stock en boutique', 'Shop stock'), action: tr('Détails', 'Details'), onAction: onOpenStock),
         Row(children: [
           for (final f in BottleFormat.values) ...[
             Expanded(
@@ -161,7 +162,7 @@ class VendorHomeScreen extends StatelessWidget {
                 onTap: onOpenStock,
                 padding: const EdgeInsets.all(12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Pleines ${f.label}', style: const TextStyle(color: BE.muted, fontSize: 13)),
+                  Text(tr('Pleines ${f.label}', 'Full ${f.label}'), style: const TextStyle(color: BE.muted, fontSize: 13)),
                   Text('${st.full(f)}',
                       style: TextStyle(
                           fontSize: 28,
@@ -178,12 +179,12 @@ class VendorHomeScreen extends StatelessWidget {
         for (final f in lowFormats)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: _alert('${f.label} sous le seuil de ${st.threshold(f)} · demandez un réassort'),
+            child: _alert(tr('${f.label} sous le seuil de ${st.threshold(f)} · demandez un réassort', '${f.label} below the threshold of ${st.threshold(f)} · request a restock')),
           ),
         for (final e in lowAccessories)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: _alert('${e.name} : ${e.quantity} restant(s), seuil ${e.threshold}'),
+            child: _alert(tr('${e.name} : ${e.quantity} restant(s), seuil ${e.threshold}', '${trv(e.name)}: ${e.quantity} left, threshold ${e.threshold}')),
           ),
         if (app.restock != null)
           Padding(
@@ -196,7 +197,7 @@ class VendorHomeScreen extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Réassort en route', style: TextStyle(fontWeight: FontWeight.w500)),
+                    Text(tr('Réassort en route', 'Restock on the way'), style: const TextStyle(fontWeight: FontWeight.w500)),
                     Text(
                         '${app.restock!.from} · ${app.restock!.expected.length} × ${app.restock!.format.label}',
                         style: const TextStyle(color: BE.muted, fontSize: 12.5)),
@@ -206,11 +207,11 @@ class VendorHomeScreen extends StatelessWidget {
               ]),
             ),
           ),
-        SectionTitle('Dernières ventes', action: 'Tout voir', onAction: onOpenSales),
+        SectionTitle(tr('Dernières ventes', 'Latest sales'), action: tr('Tout voir', 'See all'), onAction: onOpenSales),
         if (today.isEmpty)
-          const BeCard(
-              child: Text('Aucune vente aujourd\'hui. Scannez la première bouteille vendue.',
-                  style: TextStyle(color: BE.muted)))
+          BeCard(
+              child: Text(tr('Aucune vente aujourd\'hui. Scannez la première bouteille vendue.', 'No sales today. Scan the first bottle sold.'),
+                  style: const TextStyle(color: BE.muted)))
         else
           BeCard(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -255,9 +256,9 @@ class SaleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, color, bg, label) = switch (sale.sync) {
-      SyncStatus.synced => (Icons.check, BE.green, BE.greenLight, 'synchronisée'),
-      SyncStatus.pending => (Icons.cloud_off_outlined, BE.orange, BE.orangeLight, 'en attente'),
-      SyncStatus.rejected => (Icons.block, BE.red, BE.redLight, 'refusée'),
+      SyncStatus.synced => (Icons.check, BE.green, BE.greenLight, tr('synchronisée', 'synced')),
+      SyncStatus.pending => (Icons.cloud_off_outlined, BE.orange, BE.orangeLight, tr('en attente', 'pending')),
+      SyncStatus.rejected => (Icons.block, BE.red, BE.redLight, tr('refusée', 'rejected')),
     };
     return InkWell(
       onTap: () => _openTicket(context),

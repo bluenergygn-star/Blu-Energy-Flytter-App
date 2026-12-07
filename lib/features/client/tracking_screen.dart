@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/order_type_chip.dart';
@@ -26,23 +27,23 @@ class OrdersTab extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: Text(active == null ? 'Mes commandes' : 'Suivi de commande'),
+        title: Text(active == null ? tr('Mes commandes', 'My orders') : tr('Suivi de commande', 'Order tracking')),
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         const OfflineBanner(),
         if (active == null) ...[
-          const BeCard(
-            child: Text('Aucune commande en cours.', style: TextStyle(color: BE.muted)),
+          BeCard(
+            child: Text(tr('Aucune commande en cours.', 'No order in progress.'), style: const TextStyle(color: BE.muted)),
           ),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrderScreen())),
-            child: const Text('Commander du gaz'),
+            child: Text(tr('Commander du gaz', 'Order gas')),
           ),
         ] else
           _Tracking(order: active),
         if (past.isNotEmpty) ...[
-          const SectionTitle('Historique'),
+          SectionTitle(tr('Historique', 'History')),
           BeCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             child: Column(children: [
@@ -76,9 +77,9 @@ class _Tracking extends StatelessWidget {
   Future<void> _scanBottle(BuildContext context, {required bool confirm}) async {
     final app = AppScope.read(context);
     final code = await ScannerScreen.open(context,
-        title: confirm ? 'Confirmer la livraison' : 'Vérifier ma bouteille',
-        hint: 'Scannez le QR de la collerette de la bouteille reçue (ou le code-barres de votre ticket)',
-        validator: (c) => formatFromCode(c) == null ? 'Ce QR n\'est pas une collerette blue energy.' : null);
+        title: confirm ? tr('Confirmer la livraison', 'Confirm delivery') : tr('Vérifier ma bouteille', 'Check my bottle'),
+        hint: tr('Scannez le QR de la collerette de la bouteille reçue (ou le code-barres de votre ticket)', 'Scan the QR code on the collar of the bottle you received (or the barcode on your receipt)'),
+        validator: (c) => formatFromCode(c) == null ? tr('Ce QR n\'est pas une collerette blue energy.', 'This QR code is not a blue energy collar.') : null);
     if (code == null || !context.mounted) return;
     final check = app.checkOrderBottle(order, code);
     final action = await showModalBottomSheet<BottleVerdict>(
@@ -91,10 +92,10 @@ class _Tracking extends StatelessWidget {
     switch (action) {
       case BottleVerdict.confirm:
         await app.confirmDelivery(order, scanned: code);
-        if (context.mounted) toast(context, 'Merci ! Livraison confirmée.');
+        if (context.mounted) toast(context, tr('Merci ! Livraison confirmée.', 'Thank you! Delivery confirmed.'));
       case BottleVerdict.reportWrong:
         await app.reportWrongBottle(order, code);
-        if (context.mounted) toast(context, 'Signalement envoyé. Le dispatch vous rappelle.');
+        if (context.mounted) toast(context, tr('Signalement envoyé. Le dispatch vous rappelle.', 'Report sent. Dispatch will call you back.'));
       case BottleVerdict.report:
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportScreen(order: order)));
       case BottleVerdict.rescan:
@@ -110,14 +111,14 @@ class _Tracking extends StatelessWidget {
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Annuler la commande ?'),
-        content: Text('${order.ref} sera annulée. Aucun paiement ne vous sera demandé.'),
+        title: Text(tr('Annuler la commande ?', 'Cancel the order?')),
+        content: Text(tr('${order.ref} sera annulée. Aucun paiement ne vous sera demandé.', '${order.ref} will be cancelled. You will not be asked to pay.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Garder')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Garder', 'Keep'))),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: BE.red),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Annuler la commande'),
+            child: Text(tr('Annuler la commande', 'Cancel order')),
           ),
         ],
       ),
@@ -141,7 +142,7 @@ class _Tracking extends StatelessWidget {
     final icons = [Icons.mail_outline, Icons.inventory_2_outlined, Icons.local_shipping_outlined, Icons.home_outlined];
     // Achat au point de vente : pas de livreur, trois étapes (reçue, prête à retirer, retirée).
     final labels = purchase
-        ? ['Reçue', 'Prête à retirer', 'Retirée']
+        ? [tr('Reçue', 'Received'), tr('Prête à retirer', 'Ready for pickup'), tr('Retirée', 'Picked up')]
         : [for (final st in steps) st.label];
     final shown = purchase ? 3 : steps.length;
     final currentShown = purchase
@@ -161,19 +162,19 @@ class _Tracking extends StatelessWidget {
           Row(children: [
             const Icon(Icons.schedule, color: Color(0xFFC7D6F3), size: 16),
             const SizedBox(width: 4),
-            Text(purchase ? 'À retirer' : 'Arrivée estimée', style: const TextStyle(color: Color(0xFFC7D6F3))),
+            Text(purchase ? tr('À retirer', 'To pick up') : tr('Arrivée estimée', 'Estimated arrival'), style: const TextStyle(color: Color(0xFFC7D6F3))),
             const Spacer(),
             StatusChip(o.ref, tone: ChipTone.lightBlue),
           ]),
           const SizedBox(height: 4),
           Align(alignment: Alignment.centerLeft, child: OrderTypeChip(o.type)),
           const SizedBox(height: 4),
-          Text(purchase ? o.slot : hhmm(eta), style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w500)),
+          Text(purchase ? trv(o.slot) : hhmm(eta), style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w500)),
           Text(
               o.sync == SyncStatus.pending
-                  ? 'Commande préparée hors ligne · envoyée à la reconnexion'
+                  ? tr('Commande préparée hors ligne · envoyée à la reconnexion', 'Order prepared offline · sent on reconnection')
                   : o.driverName == null
-                      ? 'Commande reçue · affectation d\'un livreur'
+                      ? tr('Commande reçue · affectation d\'un livreur', 'Order received · assigning a driver')
                       : '${o.driverName} · ${o.status.label.toLowerCase()}',
               style: const TextStyle(color: Colors.white)),
           const SizedBox(height: 16),
@@ -214,11 +215,11 @@ class _Tracking extends StatelessWidget {
             RoundIconButton(Icons.chat_bubble_outline,
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => ChatScreen(
-                          title: '${o.driverName!.split(' ').first} · votre livreur',
-                          subtitle: 'Commande ${o.ref} · ${o.status.label.toLowerCase()}',
-                          notice: 'Discussion ouverte pendant la livraison. Votre numéro reste masqué.',
+                          title: tr('${o.driverName!.split(' ').first} · votre livreur', '${o.driverName!.split(' ').first} · your driver'),
+                          subtitle: tr('Commande ${o.ref} · ${o.status.label.toLowerCase()}', 'Order ${o.ref} · ${o.status.label.toLowerCase()}'),
+                          notice: tr('Discussion ouverte pendant la livraison. Votre numéro reste masqué.', 'Chat open during the delivery. Your number stays hidden.'),
                           initial: MockData.driverChat,
-                          quickReplies: const ['J\'arrive', 'Je ne suis pas là', 'Signaler un problème'],
+                          quickReplies: [tr('J\'arrive', 'On my way'), tr('Je ne suis pas là', 'I am not there'), tr('Signaler un problème', 'Report a problem')],
                         )))),
             const SizedBox(width: 8),
             Material(
@@ -226,7 +227,7 @@ class _Tracking extends StatelessWidget {
               shape: const CircleBorder(),
               child: InkWell(
                 customBorder: const CircleBorder(),
-                onTap: () => toast(context, 'Appel masqué vers le livreur…'),
+                onTap: () => toast(context, tr('Appel masqué vers le livreur…', 'Masked call to the driver…')),
                 child: const SizedBox(width: 40, height: 40, child: Icon(Icons.call, color: Colors.white, size: 19)),
               ),
             ),
@@ -234,14 +235,14 @@ class _Tracking extends StatelessWidget {
         ),
       const SizedBox(height: 10),
       if (hasBottle && !purchase) ...[
-        const BeCard(
+        BeCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('À votre porte, devant vous', style: TextStyle(color: BE.muted)),
-            SizedBox(height: 10),
+            Text(tr('À votre porte, devant vous', 'At your door, in front of you'), style: const TextStyle(color: BE.muted)),
+            const SizedBox(height: 10),
             Row(children: [
-              Expanded(child: _Promise(Icons.monitor_weight_outlined, 'Pesée de la bouteille')),
-              Expanded(child: _Promise(Icons.shield_outlined, 'Contrôle du détendeur')),
-              Expanded(child: _Promise(Icons.receipt_long_outlined, 'Reçu par WhatsApp')),
+              Expanded(child: _Promise(Icons.monitor_weight_outlined, tr('Pesée de la bouteille', 'Bottle weighing'))),
+              Expanded(child: _Promise(Icons.shield_outlined, tr('Contrôle du détendeur', 'Regulator check'))),
+              Expanded(child: _Promise(Icons.receipt_long_outlined, tr('Reçu par WhatsApp', 'Receipt by WhatsApp'))),
             ]),
           ]),
         ),
@@ -251,10 +252,10 @@ class _Tracking extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Column(children: [
           KeyValue('Type', o.type.label),
-          KeyValue(o.type.isGas ? 'Bouteille' : 'Matériel', o.type.what(o.format)),
-          KeyValue(purchase ? 'Point de vente' : 'Adresse', o.address),
-          KeyValue('Paiement', o.payment.label),
-          KeyValue('Total', gnf(o.total, withUnit: true), bold: true),
+          KeyValue(o.type.isGas ? tr('Bouteille', 'Bottle') : tr('Matériel', 'Equipment'), o.type.what(o.format)),
+          KeyValue(purchase ? tr('Point de vente', 'Point of sale') : tr('Adresse', 'Address'), trv(o.address)),
+          KeyValue(tr('Paiement', 'Payment'), o.payment.label),
+          KeyValue(tr('Total', 'Total'), gnf(o.total, withUnit: true), bold: true),
         ]),
       ),
       const SizedBox(height: 14),
@@ -271,18 +272,18 @@ class _Tracking extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Votre bouteille', style: TextStyle(color: BE.muted, fontSize: 13)),
+                  Text(tr('Votre bouteille', 'Your bottle'), style: const TextStyle(color: BE.muted, fontSize: 13)),
                   Text(o.bottleCode!, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
                 ]),
               ),
               if (o.scannedBottle != null && o.status == OrderStatus.closed)
-                const StatusChip('Vérifiée', tone: ChipTone.green, icon: Icons.check),
+                StatusChip(tr('Vérifiée', 'Verified'), tone: ChipTone.green, icon: Icons.check),
             ]),
             const SizedBox(height: 8),
             Text(
                 o.status == OrderStatus.closed
-                    ? 'Vous avez scanné cette bouteille à la réception.'
-                    : 'Préparée pour vous. À la livraison, scannez la collerette : le numéro doit être identique.',
+                    ? tr('Vous avez scanné cette bouteille à la réception.', 'You scanned this bottle on reception.')
+                    : tr('Préparée pour vous. À la livraison, scannez la collerette : le numéro doit être identique.', 'Prepared for you. On delivery, scan the collar: the number must match.'),
                 style: const TextStyle(color: BE.muted, fontSize: 12.5)),
           ]),
         ),
@@ -292,7 +293,7 @@ class _Tracking extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () => _scanBottle(context, confirm: false),
           icon: const Icon(Icons.qr_code_scanner),
-          label: const Text('Vérifier ma bouteille'),
+          label: Text(tr('Vérifier ma bouteille', 'Check my bottle')),
         ),
       if (hasBottle && (o.status == OrderStatus.prepared || o.status == OrderStatus.onTheWay))
         const SizedBox(height: 8),
@@ -300,7 +301,7 @@ class _Tracking extends StatelessWidget {
         FilledButton.icon(
           onPressed: () => _scanBottle(context, confirm: true),
           icon: const Icon(Icons.qr_code_scanner),
-          label: const Text('Scanner pour confirmer'),
+          label: Text(tr('Scanner pour confirmer', 'Scan to confirm')),
         ),
       if (o.status == OrderStatus.delivered) const SizedBox(height: 8),
       if (o.status == OrderStatus.delivered)
@@ -308,23 +309,23 @@ class _Tracking extends StatelessWidget {
           onPressed: () => TicketScreen.open(
               context, TicketData.fromOrder(o, clientName: app.session?.name)),
           icon: const Icon(Icons.receipt_long_outlined, size: 19),
-          label: const Text('Voir le ticket'),
+          label: Text(tr('Voir le ticket', 'View receipt')),
         ),
       if (o.status == OrderStatus.delivered) const SizedBox(height: 8),
       OutlinedButton(
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportScreen(order: o))),
-        child: const Text('Signaler un problème'),
+        child: Text(tr('Signaler un problème', 'Report a problem')),
       ),
       if (o.status.cancellable)
         TextButton(
           style: TextButton.styleFrom(foregroundColor: BE.red),
           onPressed: () => _cancel(context),
-          child: const Text('Annuler la commande'),
+          child: Text(tr('Annuler la commande', 'Cancel order')),
         ),
       if (app.api.isDemo && o.status != OrderStatus.delivered && o.sync != SyncStatus.pending)
         TextButton(
           onPressed: () => app.advanceOrderDemo(o),
-          child: const Text('Démo : étape suivante', style: TextStyle(color: BE.muted)),
+          child: Text(tr('Démo : étape suivante', 'Demo: next step'), style: const TextStyle(color: BE.muted)),
         ),
     ]);
   }
@@ -365,29 +366,29 @@ class BottleVerdictSheet extends StatelessWidget {
           Icons.check,
           BE.green,
           BE.greenLight,
-          'Bonne bouteille',
-          'Elle correspond à la bouteille préparée pour votre commande ${order.ref}.'
+          tr('Bonne bouteille', 'Right bottle'),
+          tr('Elle correspond à la bouteille préparée pour votre commande ${order.ref}.', 'It matches the bottle prepared for your order ${order.ref}.')
         ),
       BottleCheck.mismatch => (
           Icons.close,
           BE.red,
           BE.redLight,
-          'Ce n\'est pas la bonne bouteille',
-          'Le numéro scanné est différent de celui de votre commande. Ne signez rien : signalez-le.'
+          tr('Ce n\'est pas la bonne bouteille', 'This is not the right bottle'),
+          tr('Le numéro scanné est différent de celui de votre commande. Ne signez rien : signalez-le.', 'The scanned number differs from the one on your order. Do not sign anything: report it.')
         ),
       BottleCheck.unknown => (
           Icons.help_outline,
           BE.orange,
           BE.orangeLight,
-          'Impossible de vérifier',
-          'Le numéro de la bouteille préparée n\'est pas encore arrivé sur votre téléphone. Vérifiez qu\'il s\'agit bien d\'une bouteille blue energy intacte.'
+          tr('Impossible de vérifier', 'Unable to check'),
+          tr('Le numéro de la bouteille préparée n\'est pas encore arrivé sur votre téléphone. Vérifiez qu\'il s\'agit bien d\'une bouteille blue energy intacte.', 'The number of the prepared bottle has not reached your phone yet. Check that it is an intact blue energy bottle.')
         ),
       BottleCheck.invalid => (
           Icons.close,
           BE.red,
           BE.redLight,
-          'Collerette non reconnue',
-          'Ce QR n\'est pas une collerette blue energy.'
+          tr('Collerette non reconnue', 'Collar not recognised'),
+          tr('Ce QR n\'est pas une collerette blue energy.', 'This QR code is not a blue energy collar.')
         ),
     };
     return SafeArea(
@@ -410,10 +411,10 @@ class BottleVerdictSheet extends StatelessWidget {
             borderColor: null,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             child: Column(children: [
-              if (order.bottleCode != null) KeyValue('Commandée', order.bottleCode!),
-              KeyValue('Scannée', scanned, bold: true, vColor: color),
+              if (order.bottleCode != null) KeyValue(tr('Commandée', 'Ordered'), order.bottleCode!),
+              KeyValue(tr('Scannée', 'Scanned'), scanned, bold: true, vColor: color),
               if (check == BottleCheck.match && order.weighed != null)
-                KeyValue('Poids constaté', kg(order.weighed!)),
+                KeyValue(tr('Poids constaté', 'Measured weight'), kg(order.weighed!)),
             ]),
           ),
           const SizedBox(height: 14),
@@ -427,19 +428,19 @@ class BottleVerdictSheet extends StatelessWidget {
     void pick(BottleVerdict v) => Navigator.pop(context, v);
     switch (check) {
       case BottleCheck.match:
-        if (!confirm) return [FilledButton(onPressed: () => pick(BottleVerdict.ok), child: const Text('Parfait'))];
+        if (!confirm) return [FilledButton(onPressed: () => pick(BottleVerdict.ok), child: Text(tr('Parfait', 'Perfect')))];
         return [
           Row(children: [
             Expanded(
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(foregroundColor: BE.red, side: const BorderSide(color: BE.red)),
                 onPressed: () => pick(BottleVerdict.report),
-                child: const Text('Signaler'),
+                child: Text(tr('Signaler', 'Report')),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: FilledButton(onPressed: () => pick(BottleVerdict.confirm), child: const Text('Tout est correct')),
+              child: FilledButton(onPressed: () => pick(BottleVerdict.confirm), child: Text(tr('Tout est correct', 'All correct'))),
             ),
           ]),
         ];
@@ -448,22 +449,22 @@ class BottleVerdictSheet extends StatelessWidget {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: BE.red),
             onPressed: () => pick(BottleVerdict.reportWrong),
-            child: const Text('Signaler cette bouteille'),
+            child: Text(tr('Signaler cette bouteille', 'Report this bottle')),
           ),
           const SizedBox(height: 8),
-          OutlinedButton(onPressed: () => pick(BottleVerdict.rescan), child: const Text('Scanner à nouveau')),
+          OutlinedButton(onPressed: () => pick(BottleVerdict.rescan), child: Text(tr('Scanner à nouveau', 'Scan again'))),
         ];
       case BottleCheck.unknown:
         return [
           if (confirm) ...[
-            FilledButton(onPressed: () => pick(BottleVerdict.confirm), child: const Text('Confirmer quand même')),
+            FilledButton(onPressed: () => pick(BottleVerdict.confirm), child: Text(tr('Confirmer quand même', 'Confirm anyway'))),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => pick(BottleVerdict.report), child: const Text('Signaler un problème')),
+            OutlinedButton(onPressed: () => pick(BottleVerdict.report), child: Text(tr('Signaler un problème', 'Report a problem'))),
           ] else
-            FilledButton(onPressed: () => pick(BottleVerdict.ok), child: const Text('Compris')),
+            FilledButton(onPressed: () => pick(BottleVerdict.ok), child: Text(tr('Compris', 'Got it'))),
         ];
       case BottleCheck.invalid:
-        return [FilledButton(onPressed: () => pick(BottleVerdict.rescan), child: const Text('Scanner à nouveau'))];
+        return [FilledButton(onPressed: () => pick(BottleVerdict.rescan), child: Text(tr('Scanner à nouveau', 'Scan again')))];
     }
   }
 }

@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -17,8 +18,8 @@ String whenLabel(DateTime d) {
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(d.year, d.month, d.day);
   final diff = today.difference(day).inDays;
-  if (diff == 0) return 'Aujourd\'hui ${hhmm(d)}';
-  if (diff == 1) return 'Hier ${hhmm(d)}';
+  if (diff == 0) return tr('Aujourd\'hui ${hhmm(d)}', 'Today ${hhmm(d)}');
+  if (diff == 1) return tr('Hier ${hhmm(d)}', 'Yesterday ${hhmm(d)}');
   return dayMonth(d);
 }
 
@@ -35,9 +36,9 @@ String whenLabel(DateTime d) {
 String _statusLabel(SiteOrder o) {
   if (!o.type.isPurchase) return o.status.label;
   return switch (o.status) {
-    OrderStatus.received => 'Reçue',
-    OrderStatus.assigned || OrderStatus.prepared || OrderStatus.onTheWay => 'Prête à retirer',
-    OrderStatus.delivered || OrderStatus.closed => 'Remise au client',
+    OrderStatus.received => tr('Reçue', 'Received'),
+    OrderStatus.assigned || OrderStatus.prepared || OrderStatus.onTheWay => tr('Prête à retirer', 'Ready for pickup'),
+    OrderStatus.delivered || OrderStatus.closed => tr('Remise au client', 'Handed to customer'),
     _ => o.status.label,
   };
 }
@@ -74,7 +75,7 @@ class _SiteOrdersScreenState extends State<SiteOrdersScreen> {
         .length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Commandes'), automaticallyImplyLeading: false),
+      appBar: AppBar(title: Text(tr('Commandes', 'Orders')), automaticallyImplyLeading: false),
       body: RefreshIndicator(
         onRefresh: () async {
           await app.refreshSiteOrders();
@@ -86,29 +87,29 @@ class _SiteOrdersScreenState extends State<SiteOrdersScreen> {
           children: [
             const OfflineBanner(),
             Row(children: [
-              _count('${open.length}', 'en cours', BE.blue),
+              _count('${open.length}', tr('en cours', 'in progress'), BE.blue),
               const SizedBox(width: 10),
-              _count('$deliveredToday', 'livrées aujourd\'hui', BE.green),
+              _count('$deliveredToday', tr('livrées aujourd\'hui', 'delivered today'), BE.green),
             ]),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               ChoicePill(
-                  label: 'En cours ${open.length}',
+                  label: tr('En cours ${open.length}', 'In progress ${open.length}'),
                   selected: _filter == 0,
                   onTap: () => setState(() => _filter = 0)),
               ChoicePill(
-                  label: 'Terminées ${closed.length}',
+                  label: tr('Terminées ${closed.length}', 'Done ${closed.length}'),
                   selected: _filter == 1,
                   onTap: () => setState(() => _filter = 1)),
-              ChoicePill(label: 'Toutes', selected: _filter == 2, onTap: () => setState(() => _filter = 2)),
+              ChoicePill(label: tr('Toutes', 'All'), selected: _filter == 2, onTap: () => setState(() => _filter = 2)),
             ]),
             const SizedBox(height: 12),
             if (list.isEmpty)
               BeCard(
                   child: Text(
                       _filter == 0
-                          ? 'Aucune commande en cours pour votre site.'
-                          : 'Aucune commande ici.',
+                          ? tr('Aucune commande en cours pour votre site.', 'No order in progress for your site.')
+                          : tr('Aucune commande ici.', 'No orders here.'),
                       style: const TextStyle(color: BE.muted)))
             else
               for (final o in list)
@@ -117,10 +118,10 @@ class _SiteOrdersScreenState extends State<SiteOrdersScreen> {
                   child: SiteOrderTile(order: o),
                 ),
             const SizedBox(height: 4),
-            const Text(
-              'Le statut se met à jour tout seul. Tirez vers le bas pour actualiser.',
+            Text(
+              tr('Le statut se met à jour tout seul. Tirez vers le bas pour actualiser.', 'The status updates by itself. Pull down to refresh.'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: BE.muted, fontSize: 12.5),
+              style: const TextStyle(color: BE.muted, fontSize: 12.5),
             ),
           ],
         ),
@@ -187,8 +188,8 @@ class SiteOrderDetailScreen extends StatelessWidget {
   const SiteOrderDetailScreen({super.key, required this.orderRef});
   final String orderRef;
 
-  static const _steps = ['Reçue', 'Livreur affecté', 'Préparée', 'En route', 'Livrée'];
-  static const _purchaseSteps = ['Reçue', 'Préparée (à retirer)', 'Remise au client'];
+  static List<String> get _steps => [tr('Reçue', 'Received'), tr('Livreur affecté', 'Driver assigned'), tr('Préparée', 'Prepared'), tr('En route', 'On the way'), tr('Livrée', 'Delivered')];
+  static List<String> get _purchaseSteps => [tr('Reçue', 'Received'), tr('Préparée (à retirer)', 'Prepared (to pick up)'), tr('Remise au client', 'Handed to customer')];
 
   /// Rang dans le parcours d'un achat : 0 reçue, 1 prête à retirer, 2 remise.
   static int _purchaseStep(SiteOrder o) => switch (o.status) {
@@ -205,7 +206,7 @@ class SiteOrderDetailScreen extends StatelessWidget {
     if (matches.isEmpty) {
       return Scaffold(
           appBar: AppBar(title: Text(orderRef)),
-          body: const Center(child: Text('Cette commande n\'existe plus.')));
+          body: Center(child: Text(tr('Cette commande n\'existe plus.', 'This order no longer exists.'))));
     }
     final o = matches.first;
     final (tone, _) = orderTone(o.status);
@@ -216,7 +217,7 @@ class SiteOrderDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(o.ref), actions: [
         IconButton(
-          tooltip: 'Ticket',
+          tooltip: tr('Ticket', 'Receipt'),
           onPressed: () => _ticket(context, o),
           icon: const Icon(Icons.receipt_long_outlined),
         ),
@@ -226,7 +227,7 @@ class SiteOrderDetailScreen extends StatelessWidget {
           StatusChip(_statusLabel(o), tone: tone),
           const SizedBox(width: 10),
           Expanded(
-            child: Text('Reçue ${whenLabel(o.createdAt)}',
+            child: Text(tr('Reçue ${whenLabel(o.createdAt)}', 'Received ${whenLabel(o.createdAt)}'),
                 textAlign: TextAlign.end,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -245,8 +246,8 @@ class SiteOrderDetailScreen extends StatelessWidget {
                   Expanded(
                     child: Text(
                         o.status == OrderStatus.cancelled
-                            ? 'Le client a annulé cette commande. Rien à préparer.'
-                            : 'La livraison n\'a pas abouti. Le dispatch reprogramme.',
+                            ? tr('Le client a annulé cette commande. Rien à préparer.', 'The customer cancelled this order. Nothing to prepare.')
+                            : tr('La livraison n\'a pas abouti. Le dispatch reprogramme.', 'The delivery was not completed. Dispatch will reschedule.'),
                         style: const TextStyle(color: BE.text)),
                   ),
                 ])
@@ -255,7 +256,7 @@ class SiteOrderDetailScreen extends StatelessWidget {
                     _stepRow(i, o, steps, last: i == steps.length - 1),
                 ]),
         ),
-        const SectionTitle('Client'),
+        SectionTitle(tr('Client', 'Customer')),
         BeCard(
           padding: const EdgeInsets.all(12),
           child: Row(children: [
@@ -270,7 +271,7 @@ class SiteOrderDetailScreen extends StatelessWidget {
             ),
             if (o.clientPhone.isNotEmpty)
               IconButton(
-                tooltip: 'Copier le numéro',
+                tooltip: tr('Copier le numéro', 'Copy number'),
                 onPressed: () => copyClientPhone(context, o.clientPhone),
                 icon: const Icon(Icons.copy_outlined, size: 20, color: BE.blue),
               ),
@@ -282,35 +283,35 @@ class SiteOrderDetailScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => ClientDetailScreen(phone: o.clientPhone))),
             icon: const Icon(Icons.person_search_outlined),
-            label: const Text('Voir la fiche client'),
+            label: Text(tr('Voir la fiche client', 'View customer details')),
           ),
         ],
-        SectionTitle(purchase ? 'Retrait au point de vente' : 'Livraison'),
+        SectionTitle(purchase ? tr('Retrait au point de vente', 'Pickup at point of sale') : tr('Livraison', 'Delivery')),
         BeCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           child: purchase
               ? Column(children: [
-                  const KeyValue('Mode', 'Le client vient retirer'),
-                  KeyValue('Heure de passage', o.slot.isEmpty ? '—' : o.slot),
+                  KeyValue(tr('Mode', 'Mode'), tr('Le client vient retirer', 'The customer picks it up')),
+                  KeyValue(tr('Heure de passage', 'Visit time'), o.slot.isEmpty ? '—' : trv(o.slot)),
                 ])
               : Column(children: [
-                  KeyValue('Quartier', o.area.isEmpty ? '—' : o.area),
-                  if (o.landmark.isNotEmpty) KeyValue('Repère', o.landmark),
-                  KeyValue('Créneau', o.slot.isEmpty ? '—' : o.slot),
-                  KeyValue('Livreur', o.driverName ?? 'pas encore affecté'),
+                  KeyValue(tr('Quartier', 'Neighbourhood'), o.area.isEmpty ? '—' : o.area),
+                  if (o.landmark.isNotEmpty) KeyValue(tr('Repère', 'Landmark'), trv(o.landmark)),
+                  KeyValue(tr('Créneau', 'Time slot'), o.slot.isEmpty ? '—' : trv(o.slot)),
+                  KeyValue(tr('Livreur', 'Driver'), o.driverName ?? tr('pas encore affecté', 'not assigned yet')),
                 ]),
         ),
-        const SectionTitle('Commande'),
+        SectionTitle(tr('Commande', 'Order')),
         BeCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           child: Column(children: [
             KeyValue('Type', o.type.label),
-            KeyValue(o.type.isGas ? 'Bouteille' : 'Matériel', o.type.what(o.format)),
-            if (o.bottleCode != null) KeyValue('Numéro de série', o.bottleCode!),
-            if (o.weighed != null) KeyValue('Poids constaté', kg(o.weighed!)),
-            KeyValue('Paiement', o.payment.label),
+            KeyValue(o.type.isGas ? tr('Bouteille', 'Bottle') : tr('Matériel', 'Equipment'), o.type.what(o.format)),
+            if (o.bottleCode != null) KeyValue(tr('Numéro de série', 'Serial number'), o.bottleCode!),
+            if (o.weighed != null) KeyValue(tr('Poids constaté', 'Measured weight'), kg(o.weighed!)),
+            KeyValue(tr('Paiement', 'Payment'), o.payment.label),
             const Divider(height: 10),
-            KeyValue('Total', gnf(o.amount, withUnit: true), bold: true),
+            KeyValue(tr('Total', 'Total'), gnf(o.amount, withUnit: true), bold: true),
           ]),
         ),
         const SizedBox(height: 16),
@@ -321,17 +322,17 @@ class SiteOrderDetailScreen extends StatelessWidget {
               if (!context.mounted) return;
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
-                ..showSnackBar(SnackBar(content: Text('${o.ref} remise au client')));
+                ..showSnackBar(SnackBar(content: Text(tr('${o.ref} remise au client', '${o.ref} handed to customer'))));
             },
             icon: const Icon(Icons.handshake_outlined),
-            label: const Text('Remettre au client'),
+            label: Text(tr('Remettre au client', 'Hand to customer')),
           ),
           const SizedBox(height: 10),
         ],
         OutlinedButton.icon(
           onPressed: () => _ticket(context, o),
           icon: const Icon(Icons.receipt_long_outlined),
-          label: Text(o.done ? 'Voir et imprimer le ticket' : 'Voir le bon de commande'),
+          label: Text(o.done ? tr('Voir et imprimer le ticket', 'View and print receipt') : tr('Voir le bon de commande', 'View order slip')),
         ),
       ]),
     );
@@ -400,5 +401,5 @@ void copyClientPhone(BuildContext context, String phone) {
   Clipboard.setData(ClipboardData(text: '+224$phone'));
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(content: Text('Numéro copié')));
+    ..showSnackBar(SnackBar(content: Text(tr('Numéro copié', 'Number copied'))));
 }

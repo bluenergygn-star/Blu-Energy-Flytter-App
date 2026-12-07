@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/notifications_screen.dart';
@@ -63,7 +64,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('Bonjour', style: TextStyle(color: Color(0xFFAEB6C2), fontSize: 12.5)),
+                        Text(tr('Bonjour', 'Hello'), style: const TextStyle(color: Color(0xFFAEB6C2), fontSize: 12.5)),
                         Text(s.name.split(' ').first,
                             style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500)),
                       ]),
@@ -73,17 +74,17 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     const NotificationBell(dark: true),
                   ]),
                   const SizedBox(height: 14),
-                  const Text('Mes courses',
-                      style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w500)),
+                  Text(tr('Mes courses', 'My runs'),
+                      style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 4),
-                  Text('${app.deliveredToday} livrées   ${app.coursesTodo} à faire   100 % pesées',
+                  Text(tr('${app.deliveredToday} livrées   ${app.coursesTodo} à faire   100 % pesées', '${app.deliveredToday} delivered   ${app.coursesTodo} to do   100% weighed'),
                       style: const TextStyle(color: Color(0xFFC9D0DA))),
                   const SizedBox(height: 14),
                   TextField(
                     onChanged: (v) => setState(() => _q = v),
                     style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
-                      hintText: 'Rechercher une course ou un client',
+                      hintText: tr('Rechercher une course ou un client', 'Search a run or a customer'),
                       hintStyle: const TextStyle(color: Color(0xFFAEB6C2)),
                       prefixIcon: const Icon(Icons.search, color: Color(0xFFAEB6C2)),
                       fillColor: Colors.white.withAlpha(20),
@@ -105,7 +106,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
-            for (final (i, l) in [(0, 'Affectées $assigned'), (1, 'En cours'), (2, 'Terminées'), (3, 'Échecs')])
+            for (final (i, l) in [(0, tr('Affectées $assigned', 'Assigned $assigned')), (1, tr('En cours', 'In progress')), (2, tr('Terminées', 'Done')), (3, tr('Échecs', 'Failed'))])
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoicePill(label: l, selected: _tab == i, onTap: () => setState(() => _tab = i)),
@@ -114,7 +115,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         ),
         const SizedBox(height: 10),
         if (list.isEmpty)
-          const BeCard(child: Text('Aucune course ici.', style: TextStyle(color: BE.muted))),
+          BeCard(child: Text(tr('Aucune course ici.', 'No runs here.'), style: const TextStyle(color: BE.muted))),
         for (final c in list) ...[
           _CourseCard(course: c),
           const SizedBox(height: 10),
@@ -132,11 +133,11 @@ class _CourseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = course;
     final chip = switch (c.status) {
-      'ready' => const StatusChip('Prête au départ', tone: ChipTone.blue),
-      'toPrepare' => const StatusChip('À préparer'),
-      'inProgress' => const StatusChip('En cours', tone: ChipTone.orange),
-      'done' => const StatusChip('Livrée', tone: ChipTone.green),
-      _ => const StatusChip('Échec', tone: ChipTone.red),
+      'ready' => StatusChip(tr('Prête au départ', 'Ready to go'), tone: ChipTone.blue),
+      'toPrepare' => StatusChip(tr('À préparer', 'To prepare')),
+      'inProgress' => StatusChip(tr('En cours', 'In progress'), tone: ChipTone.orange),
+      'done' => StatusChip(tr('Livrée', 'Delivered'), tone: ChipTone.green),
+      _ => StatusChip(tr('Échec', 'Failed'), tone: ChipTone.red),
     };
     return BeCard(
       onTap: () {
@@ -175,12 +176,12 @@ class _CourseCard extends StatelessWidget {
         const Divider(height: 22, color: BE.border),
         Row(children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Créneau', style: TextStyle(color: BE.muted, fontSize: 12)),
-            Text(c.slot, style: const TextStyle(fontWeight: FontWeight.w500)),
+            Text(tr('Créneau', 'Time slot'), style: const TextStyle(color: BE.muted, fontSize: 12)),
+            Text(trv(c.slot), style: const TextStyle(fontWeight: FontWeight.w500)),
           ]),
           const Spacer(),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            const Text('Paiement', style: TextStyle(color: BE.muted, fontSize: 12)),
+            Text(tr('Paiement', 'Payment'), style: const TextStyle(color: BE.muted, fontSize: 12)),
             Text(c.payment.label, style: const TextStyle(fontWeight: FontWeight.w500)),
           ]),
         ]),

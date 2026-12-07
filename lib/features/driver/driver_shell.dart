@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/profile_screen.dart';
@@ -23,13 +24,13 @@ class _DriverShellState extends State<DriverShell> {
     final app = AppScope.read(context);
     final waiting = app.courses.where((c) => c.bottleCode == null && c.status != 'done' && c.status != 'failed');
     if (waiting.isEmpty) {
-      toast(context, 'Aucune course n\'attend de bouteille');
+      toast(context, tr('Aucune course n\'attend de bouteille', 'No run is waiting for a bottle'));
       return;
     }
     final code = await ScannerScreen.open(context,
-        title: 'Scan au dépôt',
-        hint: 'Scannez la bouteille pleine à affecter à la course',
-        validator: (c) => formatFromCode(c) == null ? 'Ce QR n\'est pas une collerette blue energy.' : null);
+        title: tr('Scan au dépôt', 'Depot scan'),
+        hint: tr('Scannez la bouteille pleine à affecter à la course', 'Scan the full bottle to assign to the run'),
+        validator: (c) => formatFromCode(c) == null ? tr('Ce QR n\'est pas une collerette blue energy.', 'This QR code is not a blue energy collar.') : null);
     if (code == null || !mounted) return;
     final f = formatFromCode(code)!;
     Course? target;
@@ -40,12 +41,12 @@ class _DriverShellState extends State<DriverShell> {
       }
     }
     if (target == null) {
-      toast(context, 'Aucune course ${f.label} en attente', error: true);
+      toast(context, tr('Aucune course ${f.label} en attente', 'No ${f.label} run waiting'), error: true);
       return;
     }
     final Course t = target;
     app.courseBottleScanned(t, code);
-    toast(context, '$code affectée à ${t.ref}');
+    toast(context, tr('$code affectée à ${t.ref}', '$code assigned to ${t.ref}'));
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => CourseDetailScreen(course: t)));
   }
 

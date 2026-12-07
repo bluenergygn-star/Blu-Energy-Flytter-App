@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/city_map.dart';
@@ -32,10 +33,10 @@ class _DepotsScreenState extends State<DepotsScreen> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: Text(_list ? 'Dépôts et disponibilité' : 'Dépôts près de vous'),
+        title: Text(_list ? tr('Dépôts et disponibilité', 'Depots and availability') : tr('Dépôts près de vous', 'Depots near you')),
         actions: [
           IconButton(
-            tooltip: _list ? 'Carte' : 'Liste',
+            tooltip: _list ? tr('Carte', 'Map') : tr('Liste', 'List'),
             onPressed: () => setState(() => _list = !_list),
             icon: Icon(_list ? Icons.map_outlined : Icons.view_list_outlined),
           ),
@@ -46,8 +47,8 @@ class _DepotsScreenState extends State<DepotsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: TextField(
             onChanged: (v) => setState(() => _q = v),
-            decoration: const InputDecoration(
-                hintText: 'Quartier ou nom du dépôt', prefixIcon: Icon(Icons.search)),
+            decoration: InputDecoration(
+                hintText: tr('Quartier ou nom du dépôt', 'Neighbourhood or depot name'), prefixIcon: const Icon(Icons.search)),
           ),
         ),
         Expanded(child: _list ? _table(depots) : _map(depots)),
@@ -86,9 +87,9 @@ class _DepotsScreenState extends State<DepotsScreen> {
               Padding(
                 padding: const EdgeInsets.only(right: 16),
                 child: Row(children: [
-                  const Text('Les plus proches', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                  Text(tr('Les plus proches', 'Nearest'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                   const Spacer(),
-                  TextButton(onPressed: () => setState(() => _list = true), child: const Text('Voir tout')),
+                  TextButton(onPressed: () => setState(() => _list = true), child: Text(tr('Voir tout', 'See all'))),
                 ]),
               ),
               Expanded(
@@ -111,16 +112,16 @@ class _DepotsScreenState extends State<DepotsScreen> {
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             const Icon(Icons.verified_outlined, color: Colors.white, size: 16),
             const SizedBox(width: 6),
-            Text('Prix homologué partout · 12,5 kg : ${gnf(BottleFormat.kg12.price, withUnit: true)}',
+            Text(tr('Prix homologué partout · 12,5 kg : ${gnf(BottleFormat.kg12.price, withUnit: true)}', 'Regulated price everywhere · 12.5 kg: ${gnf(BottleFormat.kg12.price, withUnit: true)}'),
                 style: const TextStyle(color: Colors.white, fontSize: 13)),
           ]),
         ),
         const SizedBox(height: 12),
-        const Row(children: [
-          Expanded(child: Text('Dépôt', style: TextStyle(color: BE.muted, fontSize: 12))),
-          SizedBox(width: 46, child: Text('6 kg', textAlign: TextAlign.center, style: TextStyle(color: BE.muted, fontSize: 12))),
-          SizedBox(width: 56, child: Text('12,5 kg', textAlign: TextAlign.center, style: TextStyle(color: BE.muted, fontSize: 12))),
-          SizedBox(width: 44, child: Text('Ferme', textAlign: TextAlign.end, style: TextStyle(color: BE.muted, fontSize: 12))),
+        Row(children: [
+          Expanded(child: Text(tr('Dépôt', 'Depot'), style: const TextStyle(color: BE.muted, fontSize: 12))),
+          const SizedBox(width: 46, child: Text('6 kg', textAlign: TextAlign.center, style: TextStyle(color: BE.muted, fontSize: 12))),
+          SizedBox(width: 56, child: Text(tr('12,5 kg', '12.5 kg'), textAlign: TextAlign.center, style: const TextStyle(color: BE.muted, fontSize: 12))),
+          SizedBox(width: 44, child: Text(tr('Ferme', 'Closes'), textAlign: TextAlign.end, style: const TextStyle(color: BE.muted, fontSize: 12))),
         ]),
         for (final d in depots)
           InkWell(
@@ -134,7 +135,7 @@ class _DepotsScreenState extends State<DepotsScreen> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(d.name, style: const TextStyle(fontWeight: FontWeight.w500)),
-                    Text('${d.distanceKm.toStringAsFixed(1).replaceAll('.', ',')} km',
+                    Text('${dec(d.distanceKm.toStringAsFixed(1))} km',
                         style: const TextStyle(color: BE.muted, fontSize: 12)),
                   ]),
                 ),
@@ -142,7 +143,7 @@ class _DepotsScreenState extends State<DepotsScreen> {
                 SizedBox(width: 56, child: _stockCell(d.stock12)),
                 SizedBox(
                     width: 44,
-                    child: Text(d.open ? d.closes : 'Fermé',
+                    child: Text(d.open ? d.closes : tr('Fermé', 'Closed'),
                         textAlign: TextAlign.end, style: TextStyle(color: d.open ? BE.text : BE.red))),
               ]),
             ),
@@ -189,7 +190,7 @@ class DepotCard extends StatelessWidget {
               Positioned(
                 right: 8,
                 top: 8,
-                child: StatusChip(d.open ? 'Ouvert' : 'Fermé', tone: d.open ? ChipTone.green : ChipTone.red),
+                child: StatusChip(d.open ? tr('Ouvert', 'Open') : tr('Fermé', 'Closed'), tone: d.open ? ChipTone.green : ChipTone.red),
               ),
             ]),
           ),
@@ -198,13 +199,13 @@ class DepotCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w500)),
-              Text('${d.distanceKm.toStringAsFixed(1).replaceAll('.', ',')} km',
+              Text('${dec(d.distanceKm.toStringAsFixed(1))} km',
                   style: const TextStyle(color: BE.muted, fontSize: 12)),
               const SizedBox(height: 6),
               Row(children: [
                 StatusChip('6 kg', tone: d.stock6 > 0 ? ChipTone.green : ChipTone.red),
                 const SizedBox(width: 4),
-                StatusChip('12,5 kg', tone: d.stock12 > 0 ? ChipTone.green : ChipTone.red),
+                StatusChip(tr('12,5 kg', '12.5 kg'), tone: d.stock12 > 0 ? ChipTone.green : ChipTone.red),
               ]),
             ]),
           ),
@@ -238,41 +239,41 @@ class DepotDetailScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Text(d.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
-        Text('${d.address} · ${d.distanceKm.toStringAsFixed(1).replaceAll('.', ',')} km',
+        Text('${trv(d.address)} · ${dec(d.distanceKm.toStringAsFixed(1))} km',
             style: const TextStyle(color: BE.muted)),
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
-          StatusChip(d.open ? 'Ouvert · ferme à ${d.closes}' : (d.forceClosed ? 'Fermé' : 'Fermé · ouvre à ${d.opens}'), tone: d.open ? ChipTone.green : ChipTone.red),
-          StatusChip(d.isRelay ? 'Point relais' : 'Dépôt blue energy'),
+          StatusChip(d.open ? tr('Ouvert · ferme à ${d.closes}', 'Open · closes at ${d.closes}') : (d.forceClosed ? tr('Fermé', 'Closed') : tr('Fermé · ouvre à ${d.opens}', 'Closed · opens at ${d.opens}')), tone: d.open ? ChipTone.green : ChipTone.red),
+          StatusChip(d.isRelay ? tr('Point relais', 'Relay point') : tr('Dépôt blue energy', 'blue energy depot')),
         ]),
         const SizedBox(height: 14),
         Row(children: [
-          Expanded(child: _stock('Stock 6 kg', d.stock6)),
+          Expanded(child: _stock(tr('Stock 6 kg', 'Stock 6 kg'), d.stock6)),
           const SizedBox(width: 10),
-          Expanded(child: _stock('Stock 12,5 kg', d.stock12)),
+          Expanded(child: _stock(tr('Stock 12,5 kg', 'Stock 12.5 kg'), d.stock12)),
         ]),
         const SizedBox(height: 16),
-        const Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          _Service(Icons.inventory_2_outlined, 'Recharge'),
-          _Service(Icons.monitor_weight_outlined, 'Pesée sur place'),
-          _Service(Icons.shield_outlined, 'Contrôle détendeur'),
-          _Service(Icons.savings_outlined, 'Consigne'),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+          _Service(Icons.inventory_2_outlined, tr('Recharge', 'Refill')),
+          _Service(Icons.monitor_weight_outlined, tr('Pesée sur place', 'On-site weighing')),
+          _Service(Icons.shield_outlined, tr('Contrôle détendeur', 'Regulator check')),
+          _Service(Icons.savings_outlined, tr('Consigne', 'Deposit')),
         ]),
         const SizedBox(height: 18),
         Row(children: [
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () => toast(context, 'Ouverture de l\'itinéraire…'),
+              onPressed: () => toast(context, tr('Ouverture de l\'itinéraire…', 'Opening directions…')),
               icon: const Icon(Icons.directions_outlined),
-              label: const Text('Itinéraire'),
+              label: Text(tr('Itinéraire', 'Directions')),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () => toast(context, 'Appel du dépôt…'),
+              onPressed: () => toast(context, tr('Appel du dépôt…', 'Calling the depot…')),
               icon: const Icon(Icons.call_outlined),
-              label: const Text('Appeler'),
+              label: Text(tr('Appeler', 'Call')),
             ),
           ),
         ]),
@@ -281,7 +282,7 @@ class DepotDetailScreen extends StatelessWidget {
           onPressed: d.open
               ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrderScreen(depot: d)))
               : null,
-          child: const Text('Commander depuis ce dépôt'),
+          child: Text(tr('Commander depuis ce dépôt', 'Order from this depot')),
         ),
       ]),
     );
@@ -291,7 +292,7 @@ class DepotDetailScreen extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(l, style: const TextStyle(color: BE.muted, fontSize: 12.5)),
-          Text(n == 0 ? 'Rupture' : '$n',
+          Text(n == 0 ? tr('Rupture', 'Out') : '$n',
               style: TextStyle(fontSize: 26, fontWeight: FontWeight.w500, color: n == 0 ? BE.red : BE.text)),
         ]),
       );

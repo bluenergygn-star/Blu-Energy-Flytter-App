@@ -1,3 +1,4 @@
+import '../core/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -59,7 +60,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
     final code = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Saisir le numéro'),
+        title: Text(tr('Saisir le numéro', 'Enter the number')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
@@ -67,8 +68,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
           decoration: const InputDecoration(hintText: 'BLU-12K-004587'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Valider')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Annuler', 'Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(tr('Valider', 'OK'))),
         ],
       ),
     );
@@ -141,8 +142,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
                 TextButton.icon(
                   onPressed: _manual,
                   icon: const Icon(Icons.keyboard, color: Colors.white),
-                  label: const Text('Saisir le numéro à la main',
-                      style: TextStyle(color: Colors.white)),
+                  label: Text(tr('Saisir le numéro à la main', 'Enter the number by hand'),
+                      style: const TextStyle(color: Colors.white)),
                 ),
               ]),
             ),

@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/notifications_screen.dart';
@@ -54,13 +55,13 @@ class HomeScreen extends StatelessWidget {
             Text('blue energy', style: TextStyle(color: Color(0xFFC7D6F3), fontSize: 13)),
           ]),
           const SizedBox(height: 6),
-          const Text('Votre gaz,\nlivré et pesé',
-              style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w500, height: 1.1)),
+          Text(tr('Votre gaz,\nlivré et pesé', 'Your gas,\ndelivered and weighed'),
+              style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w500, height: 1.1)),
           const SizedBox(height: 12),
-          const Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            _Feature(Icons.monitor_weight_outlined, 'Pesé devant vous'),
-            _Feature(Icons.shield_outlined, 'Contrôle offert'),
-            _Feature(Icons.schedule, '7j/7'),
+          Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            _Feature(Icons.monitor_weight_outlined, tr('Pesé devant vous', 'Weighed in front of you')),
+            _Feature(Icons.shield_outlined, tr('Contrôle offert', 'Free safety check')),
+            const _Feature(Icons.schedule, '7j/7'),
           ]),
           const SizedBox(height: 16),
           GestureDetector(
@@ -73,10 +74,10 @@ class HomeScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(30),
                 border: Border.all(color: Colors.white.withAlpha(50)),
               ),
-              child: const Row(children: [
-                Icon(Icons.search, color: Colors.white70),
-                SizedBox(width: 8),
-                Text('Rechercher un dépôt', style: TextStyle(color: Colors.white70)),
+              child: Row(children: [
+                const Icon(Icons.search, color: Colors.white70),
+                const SizedBox(width: 8),
+                Text(tr('Rechercher un dépôt', 'Find a depot'), style: const TextStyle(color: Colors.white70)),
               ]),
             ),
           ),
@@ -88,7 +89,7 @@ class HomeScreen extends StatelessWidget {
                   backgroundColor: const Color(0xFF0A46AE),
                   side: BorderSide(color: Colors.white.withAlpha(60))),
               onPressed: () => _order(context),
-              child: const Text('Commander du gaz'),
+              child: Text(tr('Commander du gaz', 'Order gas')),
             ),
           ),
         ]),
@@ -104,12 +105,12 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Commande ${active.ref} · ${active.status.label}',
+                  Text(tr('Commande ${active.ref} · ${active.status.label}', 'Order ${active.ref} · ${active.status.label}'),
                       style: const TextStyle(fontWeight: FontWeight.w500)),
                   Text(
                       active.sync == SyncStatus.pending
-                          ? 'Préparée sur le téléphone, envoyée à la reconnexion'
-                          : '${active.format.label} · ${active.slot}',
+                          ? tr('Préparée sur le téléphone, envoyée à la reconnexion', 'Prepared on the phone, sent on reconnection')
+                          : '${active.format.label} · ${trv(active.slot)}',
                       style: const TextStyle(color: BE.muted, fontSize: 12.5)),
                 ]),
               ),
@@ -126,11 +127,11 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Recharger mon gaz', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                  Text(tr('Recharger mon gaz', 'Refill my gas'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                   Text(
                       app.lastRefill == null
-                          ? 'Votre bouteille est vide ? Demandez une recharge.'
-                          : 'Dernière recharge le ${dayMonth(app.lastRefill!.createdAt)} · ${app.lastRefill!.format.label}',
+                          ? tr('Votre bouteille est vide ? Demandez une recharge.', 'Is your bottle empty? Request a refill.')
+                          : tr('Dernière recharge le ${dayMonth(app.lastRefill!.createdAt)} · ${app.lastRefill!.format.label}', 'Last refill on ${dayMonth(app.lastRefill!.createdAt)} · ${app.lastRefill!.format.label}'),
                       style: const TextStyle(color: BE.muted, fontSize: 12.5)),
                 ]),
               ),
@@ -140,7 +141,7 @@ class HomeScreen extends StatelessWidget {
               Expanded(
                 child: FilledButton(
                   onPressed: active != null ? null : () => askRefill(context),
-                  child: Text(active != null ? 'Recharge en cours' : 'Demander une recharge'),
+                  child: Text(active != null ? tr('Recharge en cours', 'Refill in progress') : tr('Demander une recharge', 'Request a refill')),
                 ),
               ),
               const SizedBox(width: 8),
@@ -148,7 +149,7 @@ class HomeScreen extends StatelessWidget {
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
                 onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => RefillsScreen(onTracking: onTracking))),
-                child: const Text('Historique'),
+                child: Text(tr('Historique', 'History')),
               ),
             ]),
           ]),
@@ -156,7 +157,7 @@ class HomeScreen extends StatelessWidget {
       ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: SectionTitle('Dépôts blue energy près de vous', action: 'Voir tout', onAction: onDepots),
+        child: SectionTitle(tr('Dépôts blue energy près de vous', 'blue energy depots near you'), action: tr('Voir tout', 'See all'), onAction: onDepots),
       ),
       SizedBox(
         height: 190,
@@ -177,7 +178,7 @@ class HomeScreen extends StatelessWidget {
             const Icon(Icons.verified_outlined, color: BE.blue),
             const SizedBox(width: 10),
             Expanded(
-              child: Text('Prix homologué partout · 12,5 kg : ${gnf(BottleFormat.kg12.price, withUnit: true)}',
+              child: Text(tr('Prix homologué partout · 12,5 kg : ${gnf(BottleFormat.kg12.price, withUnit: true)}', 'Regulated price everywhere · 12.5 kg: ${gnf(BottleFormat.kg12.price, withUnit: true)}'),
                   style: const TextStyle(color: BE.blue)),
             ),
           ]),

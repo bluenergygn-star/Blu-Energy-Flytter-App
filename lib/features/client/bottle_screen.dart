@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/profile_screen.dart';
@@ -16,7 +17,7 @@ class BottleScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     const b = MockData.myBottle;
     return ProfileScreen(extra: [
-      const SectionTitle('Ma bouteille'),
+      SectionTitle(tr('Ma bouteille', 'My bottle')),
       BeCard(
         child: Row(children: [
           Container(
@@ -29,10 +30,10 @@ class BottleScreen extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Numéro de série', style: TextStyle(color: BE.muted, fontSize: 12.5)),
+              Text(tr('Numéro de série', 'Serial number'), style: const TextStyle(color: BE.muted, fontSize: 12.5)),
               Text(b.serial, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
               const SizedBox(height: 6),
-              const StatusChip('Requalifiée', tone: ChipTone.green),
+              StatusChip(tr('Requalifiée', 'Requalified'), tone: ChipTone.green),
             ]),
           ),
         ]),
@@ -43,9 +44,9 @@ class BottleScreen extends StatelessWidget {
           child: BeCard(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Dernier poids constaté', style: TextStyle(color: BE.muted, fontSize: 12.5)),
+              Text(tr('Dernier poids constaté', 'Last measured weight'), style: const TextStyle(color: BE.muted, fontSize: 12.5)),
               Text(kg(b.lastWeight), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500)),
-              Text('pesée le ${b.lastWeightDate}', style: const TextStyle(color: BE.muted, fontSize: 12)),
+              Text(tr('pesée le ${b.lastWeightDate}', 'weighed on ${trv(b.lastWeightDate)}'), style: const TextStyle(color: BE.muted, fontSize: 12)),
             ]),
           ),
         ),
@@ -54,9 +55,9 @@ class BottleScreen extends StatelessWidget {
           child: BeCard(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Requalification', style: TextStyle(color: BE.muted, fontSize: 12.5)),
+              Text(tr('Requalification', 'Requalification'), style: const TextStyle(color: BE.muted, fontSize: 12.5)),
               Text(b.requalified, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500)),
-              Text('prochaine ${b.nextRequalification}', style: const TextStyle(color: BE.muted, fontSize: 12)),
+              Text(tr('prochaine ${b.nextRequalification}', 'next ${b.nextRequalification}'), style: const TextStyle(color: BE.muted, fontSize: 12)),
             ]),
           ),
         ),
@@ -64,22 +65,22 @@ class BottleScreen extends StatelessWidget {
       const SizedBox(height: 10),
       BeCard(
         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RefillsScreen())),
-        child: const Row(children: [
-          IconBubble(Icons.autorenew),
-          SizedBox(width: 12),
-          Expanded(child: Text('Mes recharges · demander et historique', style: TextStyle(fontSize: 15))),
-          Icon(Icons.chevron_right, color: BE.faint),
+        child: Row(children: [
+          const IconBubble(Icons.autorenew),
+          const SizedBox(width: 12),
+          Expanded(child: Text(tr('Mes recharges · demander et historique', 'My refills · request and history'), style: const TextStyle(fontSize: 15))),
+          const Icon(Icons.chevron_right, color: BE.faint),
         ]),
       ),
       const SizedBox(height: 10),
       BeCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 6),
-            child: Text('Historique', style: TextStyle(color: BE.muted)),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(tr('Historique', 'History'), style: const TextStyle(color: BE.muted)),
           ),
-          for (final h in b.history) KeyValue(h.split('|').first, h.split('|').last),
+          for (final h in b.history) KeyValue(trv(h.split('|').first), trv(h.split('|').last)),
         ]),
       ),
       const SizedBox(height: 10),
@@ -87,26 +88,26 @@ class BottleScreen extends StatelessWidget {
         onPressed: () => showModalBottomSheet<void>(
           context: context,
           showDragHandle: true,
-          builder: (_) => const Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 28),
+          builder: (_) => Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Bonnes pratiques', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
-              SizedBox(height: 10),
-              Text('• Bouteille debout, à l\'air libre, jamais dans un placard fermé.'),
-              Text('• Fermez le robinet après chaque utilisation.'),
-              Text('• Vérifiez le tuyau : il se change tous les 5 ans ou s\'il est craquelé.'),
-              Text('• Odeur de gaz : pas de flamme ni d\'interrupteur, ouvrez les fenêtres, appelez-nous.'),
+              Text(tr('Bonnes pratiques', 'Good practices'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 10),
+              Text(tr('• Bouteille debout, à l\'air libre, jamais dans un placard fermé.', '• Keep the bottle upright, in open air, never in a closed cupboard.')),
+              Text(tr('• Fermez le robinet après chaque utilisation.', '• Close the valve after each use.')),
+              Text(tr('• Vérifiez le tuyau : il se change tous les 5 ans ou s\'il est craquelé.', '• Check the hose: replace it every 5 years or if it is cracked.')),
+              Text(tr('• Odeur de gaz : pas de flamme ni d\'interrupteur, ouvrez les fenêtres, appelez-nous.', '• Smell of gas: no flame, no switches, open the windows, call us.')),
             ]),
           ),
         ),
-        child: const Text('Fiche de bonnes pratiques'),
+        child: Text(tr('Fiche de bonnes pratiques', 'Good practices sheet')),
       ),
       const SizedBox(height: 8),
       FilledButton.icon(
         style: FilledButton.styleFrom(backgroundColor: BE.red),
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReportScreen())),
         icon: const Icon(Icons.warning_amber_rounded),
-        label: const Text('Urgence fuite de gaz'),
+        label: Text(tr('Urgence fuite de gaz', 'Gas leak emergency')),
       ),
     ]);
   }

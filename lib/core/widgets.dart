@@ -1,3 +1,4 @@
+import 'i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../state/app_state.dart';
@@ -408,15 +409,15 @@ class SyncBadge extends StatelessWidget {
     final Color color;
     if (!app.online) {
       icon = Icons.cloud_off_outlined;
-      label = app.pendingCount > 0 ? 'Hors ligne · ${app.pendingCount}' : 'Hors ligne';
+      label = app.pendingCount > 0 ? tr('Hors ligne · ${app.pendingCount}', 'Offline · ${app.pendingCount}') : tr('Hors ligne', 'Offline');
       color = onDark ? const Color(0xFFFFB547) : BE.orange;
     } else if (app.syncing || app.pendingCount > 0) {
       icon = Icons.sync;
-      label = 'Envoi…';
+      label = tr('Envoi…', 'Sending…');
       color = onDark ? const Color(0xFF8FB4F5) : BE.blue;
     } else {
       icon = Icons.cloud_done_outlined;
-      label = app.lastSync == null ? 'En ligne' : 'À jour · ${hhmm(app.lastSync!)}';
+      label = app.lastSync == null ? tr('En ligne', 'Online') : tr('À jour · ${hhmm(app.lastSync!)}', 'Up to date · ${hhmm(app.lastSync!)}');
       color = onDark ? const Color(0xFF8FD19E) : BE.green;
     }
     return Container(
@@ -542,8 +543,8 @@ class OfflineBanner extends StatelessWidget {
         Expanded(
           child: Text(
             app.pendingCount == 0
-                ? 'Hors ligne · vous pouvez continuer à travailler'
-                : 'Hors ligne · ${app.pendingCount} envoi(s) gardé(s) sur le téléphone',
+                ? tr('Hors ligne · vous pouvez continuer à travailler', 'Offline · you can keep working')
+                : tr('Hors ligne · ${app.pendingCount} envoi(s) gardé(s) sur le téléphone', 'Offline · ${app.pendingCount} item(s) kept on the phone'),
             style: const TextStyle(color: BE.orange, fontSize: 12.5),
           ),
         ),

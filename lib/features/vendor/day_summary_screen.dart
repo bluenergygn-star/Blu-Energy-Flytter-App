@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
@@ -19,7 +20,7 @@ class DaySummaryScreen extends StatelessWidget {
     final firsts = today.where((s) => s.type == SaleType.firstBottle).toList();
     final deposits = firsts.fold<int>(0, (sum, s) => sum + s.format.deposit);
     return Scaffold(
-      appBar: AppBar(title: const Text('Bilan du jour'), actions: const [
+      appBar: AppBar(title: Text(tr('Bilan du jour', 'Day summary')), actions: const [
         Padding(padding: EdgeInsets.only(right: 12), child: SyncBadge()),
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
@@ -27,37 +28,37 @@ class DaySummaryScreen extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(color: BE.blue, borderRadius: BorderRadius.circular(20)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Encaissé aujourd\'hui', style: TextStyle(color: Color(0xFFC7D6F3))),
+            Text(tr('Encaissé aujourd\'hui', 'Collected today'), style: const TextStyle(color: Color(0xFFC7D6F3))),
             const SizedBox(height: 4),
             Text(gnf(app.revenueToday, withUnit: true),
                 style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w500)),
             Text(
-                '${today.length} ventes · ${app.emptiesToday} échanges · ${firsts.length} premières bouteilles',
+                tr('${today.length} ventes · ${app.emptiesToday} échanges · ${firsts.length} premières bouteilles', '${today.length} sales · ${app.emptiesToday} exchanges · ${firsts.length} first bottles'),
                 style: const TextStyle(color: Color(0xFFC7D6F3), fontSize: 13)),
           ]),
         ),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: _box('Espèces à remettre', gnf(cash))),
+          Expanded(child: _box(tr('Espèces à remettre', 'Cash to hand in'), gnf(cash))),
           const SizedBox(width: 10),
-          Expanded(child: _box('Mobile money', gnf(mobile))),
+          Expanded(child: _box(tr('Mobile money', 'Mobile money'), gnf(mobile))),
         ]),
         const SizedBox(height: 10),
         BeCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           child: Column(children: [
-            KeyValue('Consignes encaissées', gnf(deposits)),
-            KeyValue('Ventes en attente d\'envoi', '${app.pendingSales}',
+            KeyValue(tr('Consignes encaissées', 'Deposits collected'), gnf(deposits)),
+            KeyValue(tr('Ventes en attente d\'envoi', 'Sales waiting to be sent'), '${app.pendingSales}',
                 vColor: app.pendingSales > 0 ? BE.orange : BE.green),
-            KeyValue('Stock 6 kg', '${app.stock.full6} pleines · ${app.stock.empty6} vides'),
-            KeyValue('Stock 12,5 kg', '${app.stock.full12} pleines · ${app.stock.empty12} vides'),
+            KeyValue(tr('Stock 6 kg', 'Stock 6 kg'), tr('${app.stock.full6} pleines · ${app.stock.empty6} vides', '${app.stock.full6} full · ${app.stock.empty6} empty')),
+            KeyValue(tr('Stock 12,5 kg', 'Stock 12.5 kg'), tr('${app.stock.full12} pleines · ${app.stock.empty12} vides', '${app.stock.full12} full · ${app.stock.empty12} empty')),
           ]),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'À la clôture, le stock compté est comparé aux ventes scannées par le dashboard.',
+        Text(
+          tr('À la clôture, le stock compté est comparé aux ventes scannées par le dashboard.', 'At closing, the dashboard compares the counted stock with the scanned sales.'),
           textAlign: TextAlign.center,
-          style: TextStyle(color: BE.muted, fontSize: 12.5),
+          style: const TextStyle(color: BE.muted, fontSize: 12.5),
         ),
         const SizedBox(height: 14),
         FilledButton(
@@ -65,11 +66,11 @@ class DaySummaryScreen extends StatelessWidget {
             final ok = await showDialog<bool>(
               context: context,
               builder: (ctx) => AlertDialog(
-                title: const Text('Clôturer la journée ?'),
-                content: Text('Espèces à remettre : ${gnf(cash, withUnit: true)}.'),
+                title: Text(tr('Clôturer la journée ?', 'Close the day?')),
+                content: Text(tr('Espèces à remettre : ${gnf(cash, withUnit: true)}.', 'Cash to hand in: ${gnf(cash, withUnit: true)}.')),
                 actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-                  TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Clôturer')),
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler', 'Cancel'))),
+                  TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Clôturer', 'Close'))),
                 ],
               ),
             );
@@ -77,11 +78,11 @@ class DaySummaryScreen extends StatelessWidget {
             await app.closeDay();
             if (context.mounted) {
               toast(context,
-                  app.online ? 'Journée clôturée et envoyée' : 'Clôture gardée, envoyée au retour du réseau');
+                  app.online ? tr('Journée clôturée et envoyée', 'Day closed and sent') : tr('Clôture gardée, envoyée au retour du réseau', 'Closing saved, sent when the network returns'));
               Navigator.pop(context);
             }
           },
-          child: const Text('Clôturer la journée'),
+          child: Text(tr('Clôturer la journée', 'Close the day')),
         ),
       ]),
     );

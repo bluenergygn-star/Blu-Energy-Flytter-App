@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/chat_screen.dart';
@@ -26,13 +27,13 @@ class _ClientShellState extends State<ClientShell> {
       HomeScreen(onDepots: () => _go(1), onTracking: () => _go(2)),
       const DepotsScreen(),
       const OrdersTab(),
-      const ChatScreen(
+      ChatScreen(
         embedded: true,
         isSupport: true,
-        title: 'Service client blue energy',
-        subtitle: 'En ligne · répond en 5 min environ',
+        title: tr('Service client blue energy', 'blue energy customer service'),
+        subtitle: tr('En ligne · répond en 5 min environ', 'Online · replies in about 5 min'),
         initial: MockData.supportChat,
-        quickReplies: ['Commander du gaz', 'Mon solde', 'Signaler une fuite', 'Parler à un conseiller'],
+        quickReplies: [tr('Commander du gaz', 'Order gas'), tr('Mon solde', 'My balance'), tr('Signaler une fuite', 'Report a leak'), tr('Parler à un conseiller', 'Talk to an adviser')],
       ),
       const BottleScreen(),
     ];

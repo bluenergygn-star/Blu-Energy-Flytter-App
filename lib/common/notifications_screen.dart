@@ -1,3 +1,4 @@
+import '../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
@@ -47,22 +48,22 @@ import '../state/app_state.dart';
 String notifTime(DateTime at, [DateTime? now]) {
   final n = now ?? DateTime.now();
   final diff = n.difference(at);
-  if (diff.inMinutes < 1) return 'À l\'instant';
-  if (diff.inMinutes < 60) return 'Il y a ${diff.inMinutes} min';
+  if (diff.inMinutes < 1) return tr('À l\'instant', 'Just now');
+  if (diff.inMinutes < 60) return tr('Il y a ${diff.inMinutes} min', '${diff.inMinutes} min ago');
   final today = DateTime(n.year, n.month, n.day);
   final day = DateTime(at.year, at.month, at.day);
   final days = today.difference(day).inDays;
-  if (days == 0) return 'Aujourd\'hui · ${hhmm(at)}';
-  if (days == 1) return 'Hier · ${hhmm(at)}';
+  if (days == 0) return tr('Aujourd\'hui · ${hhmm(at)}', 'Today · ${hhmm(at)}');
+  if (days == 1) return tr('Hier · ${hhmm(at)}', 'Yesterday · ${hhmm(at)}');
   return '${dayMonth(at)} · ${hhmm(at)}';
 }
 
 String _section(DateTime at) {
   final n = DateTime.now();
   final days = DateTime(n.year, n.month, n.day).difference(DateTime(at.year, at.month, at.day)).inDays;
-  if (days <= 0) return 'Aujourd\'hui';
-  if (days == 1) return 'Hier';
-  return 'Plus ancien';
+  if (days <= 0) return tr('Aujourd\'hui', 'Today');
+  if (days == 1) return tr('Hier', 'Yesterday');
+  return tr('Plus ancien', 'Earlier');
 }
 
 void openNotifications(BuildContext context) {
@@ -78,7 +79,7 @@ class NotificationBell extends StatelessWidget {
   Widget build(BuildContext context) {
     final unread = AppScope.of(context).unreadCount;
     return Semantics(
-      label: unread == 0 ? 'Notifications' : 'Notifications, $unread non lues',
+      label: unread == 0 ? 'Notifications' : tr('Notifications, $unread non lues', 'Notifications, $unread unread'),
       button: true,
       child: Stack(clipBehavior: Clip.none, children: [
         RoundIconButton(unread > 0 ? Icons.notifications : Icons.notifications_none,
@@ -113,9 +114,9 @@ class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
 
   String _hint(Role? r) => switch (r) {
-        Role.driver => 'nouvelle course, course annulée, message du dispatch, envois synchronisés',
-        Role.vendor => 'réassort en route, vente refusée, stock bas, écart de stock',
-        _ => 'commande confirmée, livreur affecté, livraison, annulation',
+        Role.driver => tr('nouvelle course, course annulée, message du dispatch, envois synchronisés', 'new run, cancelled run, dispatch message, synced items'),
+        Role.vendor => tr('réassort en route, vente refusée, stock bas, écart de stock', 'restock on the way, rejected sale, low stock, stock gap'),
+        _ => tr('commande confirmée, livreur affecté, livraison, annulation', 'order confirmed, driver assigned, delivery, cancellation'),
       };
 
   @override
@@ -130,14 +131,14 @@ class NotificationsScreen extends StatelessWidget {
         actions: [
           if (unread > 0)
             IconButton(
-              tooltip: 'Tout marquer comme lu',
+              tooltip: tr('Tout marquer comme lu', 'Mark all as read'),
               icon: const Icon(Icons.done_all),
               onPressed: app.markAllRead,
             ),
           if (list.isNotEmpty)
             PopupMenuButton<String>(
               onSelected: (_) => app.clearNotifications(),
-              itemBuilder: (_) => const [PopupMenuItem(value: 'clear', child: Text('Tout effacer'))],
+              itemBuilder: (_) => [PopupMenuItem(value: 'clear', child: Text(tr('Tout effacer', 'Clear all')))],
             ),
         ],
       ),
@@ -153,7 +154,7 @@ class NotificationsScreen extends StatelessWidget {
                     child: TextButton.icon(
                       onPressed: app.simulateEvent,
                       icon: const Icon(Icons.bolt, size: 18),
-                      label: const Text('Démo : simuler un événement'),
+                      label: Text(tr('Démo : simuler un événement', 'Demo: simulate an event')),
                       style: TextButton.styleFrom(foregroundColor: BE.muted),
                     ),
                   ),
@@ -252,10 +253,10 @@ class _Empty extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const IconBubble(Icons.notifications_none, size: 72),
             const SizedBox(height: 18),
-            const Text('Aucune notification',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            Text(tr('Aucune notification', 'No notifications'),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            Text('Vous serez prévenu ici : $hint.',
+            Text(tr('Vous serez prévenu ici : $hint.', 'You will be notified here: $hint.'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: BE.muted, height: 1.4)),
             if (demo) ...[
@@ -263,7 +264,7 @@ class _Empty extends StatelessWidget {
               TextButton.icon(
                 onPressed: onDemo,
                 icon: const Icon(Icons.bolt, size: 18),
-                label: const Text('Démo : simuler un événement'),
+                label: Text(tr('Démo : simuler un événement', 'Demo: simulate an event')),
               ),
             ],
           ]),

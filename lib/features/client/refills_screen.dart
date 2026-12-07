@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/ticket_screen.dart';
@@ -33,7 +34,7 @@ class RefillsScreen extends StatelessWidget {
     final next = app.nextRefillEstimate;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes recharges')),
+      appBar: AppBar(title: Text(tr('Mes recharges', 'My refills'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         const OfflineBanner(),
         if (active != null)
@@ -45,7 +46,7 @@ class RefillsScreen extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Recharge en cours · ${active.ref}',
+                  Text(tr('Recharge en cours · ${active.ref}', 'Refill in progress · ${active.ref}'),
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                   Text('${active.type.what(active.format)} · ${active.status.label}',
                       style: const TextStyle(color: BE.muted, fontSize: 12.5)),
@@ -57,7 +58,7 @@ class RefillsScreen extends StatelessWidget {
                     Navigator.of(context).pop();
                     onTracking!();
                   },
-                  child: const Text('Suivre'),
+                  child: Text(tr('Suivre', 'Track')),
                 ),
             ]),
           )
@@ -69,11 +70,11 @@ class RefillsScreen extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Recharger mon gaz', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                    Text(tr('Recharger mon gaz', 'Refill my gas'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                     Text(
                         last == null
-                            ? 'Pas encore de recharge'
-                            : 'Dernière recharge le ${dayMonthYear(last.createdAt)} · ${last.format.label}',
+                            ? tr('Pas encore de recharge', 'No refill yet')
+                            : tr('Dernière recharge le ${dayMonthYear(last.createdAt)} · ${last.format.label}', 'Last refill on ${dayMonthYear(last.createdAt)} · ${last.format.label}'),
                         style: const TextStyle(color: BE.muted, fontSize: 12.5)),
                   ]),
                 ),
@@ -82,31 +83,31 @@ class RefillsScreen extends StatelessWidget {
               FilledButton.icon(
                 onPressed: () => askRefill(context),
                 icon: const Icon(Icons.add),
-                label: const Text('Demander une recharge'),
+                label: Text(tr('Demander une recharge', 'Request a refill')),
               ),
               if (next != null) ...[
                 const SizedBox(height: 8),
                 Text(
                     next.isBefore(DateTime.now())
-                        ? 'D\'après vos habitudes, votre bouteille est sans doute presque vide.'
-                        : 'D\'après vos habitudes, votre prochaine recharge est prévue vers le ${dayMonth(next)}.',
+                        ? tr('D\'après vos habitudes, votre bouteille est sans doute presque vide.', 'Based on your habits, your bottle is probably almost empty.')
+                        : tr('D\'après vos habitudes, votre prochaine recharge est prévue vers le ${dayMonth(next)}.', 'Based on your habits, your next refill is expected around ${dayMonth(next)}.'),
                     style: const TextStyle(color: BE.muted, fontSize: 12.5)),
               ],
             ]),
           ),
         const SizedBox(height: 10),
         Row(children: [
-          _Stat('${app.refillsDone.length}', 'recharge${app.refillsDone.length > 1 ? 's' : ''}'),
+          _Stat('${app.refillsDone.length}', tr('recharge${app.refillsDone.length > 1 ? 's' : ''}', 'refill${app.refillsDone.length > 1 ? 's' : ''}')),
           const SizedBox(width: 8),
-          _Stat(gnfShort(app.refillsSpent), 'GNF dépensés'),
+          _Stat(gnfShort(app.refillsSpent), tr('GNF dépensés', 'GNF spent')),
           const SizedBox(width: 8),
-          _Stat(every == null ? '—' : '$every j', 'entre deux'),
+          _Stat(every == null ? '—' : tr('$every j', '$every d'), tr('entre deux', 'between two')),
         ]),
-        const SectionTitle('Historique des recharges'),
+        SectionTitle(tr('Historique des recharges', 'Refill history')),
         if (history.isEmpty)
-          const BeCard(
-            child: Text('Vos recharges apparaîtront ici dès la première livraison.',
-                style: TextStyle(color: BE.muted)),
+          BeCard(
+            child: Text(tr('Vos recharges apparaîtront ici dès la première livraison.', 'Your refills will appear here after the first delivery.'),
+                style: const TextStyle(color: BE.muted)),
           )
         else
           BeCard(
@@ -163,7 +164,7 @@ class _RefillRow extends StatelessWidget {
     final details = [
       o.type.label,
       dayMonthYear(o.createdAt),
-      if (o.weighed != null) 'pesée ${kg(o.weighed!)}',
+      if (o.weighed != null) tr('pesée ${kg(o.weighed!)}', 'weighed ${kg(o.weighed!)}'),
       if (o.bottleCode != null) o.bottleCode!,
     ].join(' · ');
     return InkWell(

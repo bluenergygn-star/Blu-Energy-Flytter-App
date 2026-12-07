@@ -1,3 +1,4 @@
+import '../core/i18n.dart';
 import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
@@ -80,7 +81,7 @@ Future<Uint8List> buildTicketPdf(TicketData t) async {
       rule(),
       pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
         pw.Text('Description', style: pw.TextStyle(font: bold, fontSize: 10)),
-        pw.Text('Prix', style: pw.TextStyle(font: bold, fontSize: 10)),
+        pw.Text(tr('Prix', 'Price'), style: pw.TextStyle(font: bold, fontSize: 10)),
       ]),
       pw.SizedBox(height: 4),
       for (final l in t.lines)
@@ -90,7 +91,7 @@ Future<Uint8List> buildTicketPdf(TicketData t) async {
                 child: pw.Text(pdfSafe(l.label), style: pw.TextStyle(font: mono, fontSize: 7.5, color: grey)))
             : row(l.label, l.price ?? ''),
       rule(),
-      row('Paiement', t.paymentLabel, size: 8.5),
+      row(tr('Paiement', 'Payment'), t.paymentLabel, size: 8.5),
       pw.SizedBox(height: 3),
       pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
         pw.Text('TOTAL', style: pw.TextStyle(font: bold, fontSize: 12)),
@@ -109,14 +110,14 @@ Future<Uint8List> buildTicketPdf(TicketData t) async {
       ],
       pw.SizedBox(height: 14),
       pw.Center(
-          child: pw.Text(pdfSafe(t.thanks),
+          child: pw.Text(pdfSafe(trv(t.thanks)),
               style: pw.TextStyle(font: bold, fontSize: 13, letterSpacing: 2))),
       pw.SizedBox(height: 8),
       starLine(),
       pw.SizedBox(height: 8),
       if (t.code != null) ...[
         pw.Center(
-            child: pw.Text('QR DE LA BOUTEILLE',
+            child: pw.Text(tr('QR DE LA BOUTEILLE', 'BOTTLE QR CODE'),
                 style: pw.TextStyle(font: mono, fontSize: 6.5, letterSpacing: 1.2, color: grey))),
         pw.SizedBox(height: 3),
       ],

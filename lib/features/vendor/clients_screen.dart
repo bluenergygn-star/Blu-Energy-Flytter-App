@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
@@ -39,7 +40,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
     final withOrder = all.where((c) => c.openOrders > 0).length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes clients'), automaticallyImplyLeading: false),
+      appBar: AppBar(title: Text(tr('Mes clients', 'My customers')), automaticallyImplyLeading: false),
       body: RefreshIndicator(
         onRefresh: app.refreshSiteOrders,
         child: ListView(
@@ -51,12 +52,12 @@ class _ClientsScreenState extends State<ClientsScreen> {
               controller: _search,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: 'Chercher un nom ou un numéro',
+                hintText: tr('Chercher un nom ou un numéro', 'Search a name or number'),
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: q.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: 'Effacer',
+                        tooltip: tr('Effacer', 'Clear'),
                         icon: const Icon(Icons.close),
                         onPressed: () => setState(_search.clear),
                       ),
@@ -65,11 +66,11 @@ class _ClientsScreenState extends State<ClientsScreen> {
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               ChoicePill(
-                  label: 'Tous ${all.length}',
+                  label: tr('Tous ${all.length}', 'All ${all.length}'),
                   selected: _filter == 0,
                   onTap: () => setState(() => _filter = 0)),
               ChoicePill(
-                  label: 'Commande en cours $withOrder',
+                  label: tr('Commande en cours $withOrder', 'Open order $withOrder'),
                   selected: _filter == 1,
                   onTap: () => setState(() => _filter = 1)),
             ]),
@@ -78,8 +79,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
               BeCard(
                   child: Text(
                       all.isEmpty
-                          ? 'Pas encore de client. Ils apparaissent ici dès qu\'ils commandent, ou quand vous saisissez leur numéro à la vente.'
-                          : 'Aucun client ne correspond.',
+                          ? tr('Pas encore de client. Ils apparaissent ici dès qu\'ils commandent, ou quand vous saisissez leur numéro à la vente.', 'No customers yet. They appear here once they order, or when you enter their number at a sale.')
+                          : tr('Aucun client ne correspond.', 'No matching customer.'),
                       style: const TextStyle(color: BE.muted)))
             else
               for (final c in list)
@@ -117,8 +118,8 @@ class _ClientTile extends StatelessWidget {
                 style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500)),
             Text('+224 ${c.phone}', style: const TextStyle(color: BE.muted, fontSize: 12.5)),
             Text(
-              '${c.purchases} achat${c.purchases > 1 ? 's' : ''} · ${gnf(c.spent)} GNF'
-              '${last == null ? '' : ' · ${whenLabel(last)}'}',
+              tr('${c.purchases} achat${c.purchases > 1 ? 's' : ''} · ${gnf(c.spent)} GNF'
+              '${last == null ? '' : ' · ${whenLabel(last)}'}', '${c.purchases} purchase${c.purchases > 1 ? 's' : ''} · ${gnf(c.spent)} GNF${last == null ? '' : ' · ${whenLabel(last)}'}'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: BE.faint, fontSize: 12),
@@ -127,7 +128,7 @@ class _ClientTile extends StatelessWidget {
         ),
         if (c.openOrders > 0) ...[
           const SizedBox(width: 6),
-          StatusChip('${c.openOrders} en cours', tone: ChipTone.orange),
+          StatusChip(tr('${c.openOrders} en cours', '${c.openOrders} in progress'), tone: ChipTone.orange),
         ],
       ]),
     );
@@ -148,12 +149,12 @@ class ClientDetailScreen extends StatelessWidget {
     final matches = app.siteClients.where((c) => c.phone == key);
     if (matches.isEmpty) {
       return Scaffold(
-          appBar: AppBar(title: const Text('Client')),
-          body: const Center(child: Text('Aucune activité pour ce numéro.')));
+          appBar: AppBar(title: Text(tr('Client', 'Customer'))),
+          body: Center(child: Text(tr('Aucune activité pour ce numéro.', 'No activity for this number.'))));
     }
     final c = matches.first;
     return Scaffold(
-      appBar: AppBar(title: const Text('Fiche client')),
+      appBar: AppBar(title: Text(tr('Fiche client', 'Customer details'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         BeCard(
           child: Row(children: [
@@ -166,7 +167,7 @@ class ClientDetailScreen extends StatelessWidget {
               ]),
             ),
             IconButton(
-              tooltip: 'Copier le numéro',
+              tooltip: tr('Copier le numéro', 'Copy number'),
               onPressed: () => copyClientPhone(context, c.phone),
               icon: const Icon(Icons.copy_outlined, size: 20, color: BE.blue),
             ),
@@ -176,17 +177,17 @@ class ClientDetailScreen extends StatelessWidget {
         Row(children: [
           _stat('${c.purchases}', 'achats'),
           const SizedBox(width: 10),
-          _stat(gnfShort(c.spent), 'GNF dépensés'),
+          _stat(gnfShort(c.spent), tr('GNF dépensés', 'GNF spent')),
           const SizedBox(width: 10),
-          _stat('${c.openOrders}', 'en cours'),
+          _stat('${c.openOrders}', tr('en cours', 'in progress')),
         ]),
         if (c.orders.isNotEmpty) ...[
-          const SectionTitle('Commandes'),
+          SectionTitle(tr('Commandes', 'Orders')),
           for (final o in c.orders)
             Padding(padding: const EdgeInsets.only(bottom: 10), child: SiteOrderTile(order: o)),
         ],
         if (c.sales.isNotEmpty) ...[
-          const SectionTitle('Achats au comptoir'),
+          SectionTitle(tr('Achats au comptoir', 'Counter purchases')),
           BeCard(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: Column(children: [

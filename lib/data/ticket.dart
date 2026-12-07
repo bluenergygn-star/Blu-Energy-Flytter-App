@@ -1,3 +1,4 @@
+import '../core/i18n.dart';
 import '../core/format.dart';
 import 'models.dart';
 
@@ -51,7 +52,7 @@ class TicketData {
   final String thanks;
 
   static const company = 'BLUE ENERGY';
-  static const baseline = 'Livré. Pesé. Sécurisé.';
+  static String get baseline => tr('Livré. Pesé. Sécurisé.', 'Delivered. Weighed. Secured.');
 
   String get totalText => gnf(total, withUnit: true);
 
@@ -64,31 +65,31 @@ class TicketData {
   factory TicketData.fromSale(Sale s, {required String siteName, String? siteAddress, String? vendorName}) {
     final first = s.type == SaleType.firstBottle;
     return TicketData(
-      title: 'TICKET DE VENTE',
+      title: tr('TICKET DE VENTE', 'SALES RECEIPT'),
       number: 'V${_stamp(s.scannedAt)}${_check(s.id)}',
       at: s.scannedAt,
       code: s.bottleCode,
       info: [
-        ('Site', siteName),
-        if (siteAddress != null && siteAddress.isNotEmpty) ('Adresse', siteAddress),
+        (tr('Site', 'Site'), siteName),
+        if (siteAddress != null && siteAddress.isNotEmpty) (tr('Adresse', 'Address'), siteAddress),
         ('Date', _dateTime(s.scannedAt)),
-        ('Vendeur', vendorName ?? s.vendorPhone),
-        if (s.customerName != null && s.customerName!.isNotEmpty) ('Client', s.customerName!),
+        (tr('Vendeur', 'Seller'), vendorName ?? s.vendorPhone),
+        if (s.customerName != null && s.customerName!.isNotEmpty) (tr('Client', 'Customer'), s.customerName!),
         if (s.customerPhone != null && s.customerPhone!.isNotEmpty)
-          (s.customerName != null && s.customerName!.isNotEmpty ? 'Tél.' : 'Client', '+224 ${s.customerPhone}'),
+          (s.customerName != null && s.customerName!.isNotEmpty ? tr('Tél.', 'Phone') : tr('Client', 'Customer'), '+224 ${s.customerPhone}'),
       ],
       lines: [
-        TicketLine(first ? 'Gaz ${s.format.label}' : 'Recharge ${s.format.label}', price: gnf(s.format.price)),
-        if (first) TicketLine('Consigne bouteille', price: gnf(s.format.deposit)),
-        TicketLine('Bouteille ${s.bottleCode}', detail: true),
-        if (s.emptyReturned != null) TicketLine('Vide repris ${s.emptyReturned}', detail: true),
-        TicketLine(first ? 'Première bouteille' : 'Échange bouteille vide', detail: true),
+        TicketLine(first ? tr('Gaz ${s.format.label}', 'Gas ${s.format.label}') : tr('Recharge ${s.format.label}', 'Refill ${s.format.label}'), price: gnf(s.format.price)),
+        if (first) TicketLine(tr('Consigne bouteille', 'Bottle deposit'), price: gnf(s.format.deposit)),
+        TicketLine(tr('Bouteille ${s.bottleCode}', 'Bottle ${s.bottleCode}'), detail: true),
+        if (s.emptyReturned != null) TicketLine(tr('Vide repris ${s.emptyReturned}', 'Empty returned ${s.emptyReturned}'), detail: true),
+        TicketLine(first ? tr('Première bouteille', 'First bottle') : tr('Échange bouteille vide', 'Empty bottle exchange'), detail: true),
       ],
       total: s.amount,
       paymentLabel: s.payment.label,
       note: switch (s.sync) {
-        SyncStatus.rejected => 'VENTE REFUSÉE${s.rejectReason == null ? '' : ' : ${s.rejectReason}'}',
-        SyncStatus.pending => 'En attente d\'envoi au dashboard',
+        SyncStatus.rejected => tr('VENTE REFUSÉE${s.rejectReason == null ? '' : ' : ${s.rejectReason}'}', 'SALE REJECTED${s.rejectReason == null ? '' : ': ${s.rejectReason}'}'),
+        SyncStatus.pending => tr('En attente d\'envoi au dashboard', 'Waiting to be sent to the dashboard'),
         SyncStatus.synced => null,
       },
       noteIsAlert: s.sync == SyncStatus.rejected,
@@ -106,44 +107,44 @@ class TicketData {
       at: o.createdAt,
       code: o.bottleCode,
       info: [
-        ('Commande', o.ref),
+        (tr('Commande', 'Order'), o.ref),
         ('Type', o.type.label),
         ('Date', _dateTime(o.createdAt)),
-        if (clientName != null) ('Client', clientName),
+        if (clientName != null) (tr('Client', 'Customer'), clientName),
         if (o.type.isPurchase)
-          ('Retrait', o.address)
+          (tr('Retrait', 'Pickup'), trv(o.address))
         else
-          ('Adresse', o.landmark.isEmpty ? o.address : '${o.address}, ${o.landmark}'),
-        (o.type.isPurchase ? 'Heure de passage' : 'Créneau', o.slot),
-        if (o.driverName != null) ('Livreur', o.driverName!),
+          (tr('Adresse', 'Address'), o.landmark.isEmpty ? trv(o.address) : '${trv(o.address)}, ${trv(o.landmark)}'),
+        (o.type.isPurchase ? tr('Heure de passage', 'Visit time') : tr('Créneau', 'Time slot'), trv(o.slot)),
+        if (o.driverName != null) (tr('Livreur', 'Driver'), o.driverName!),
       ],
       lines: [
         TicketLine(o.type.what(o.format), price: gnf(o.total)),
-        if (o.bottleCode != null) TicketLine('Bouteille ${o.bottleCode}', detail: true),
-        if (o.weighed != null) TicketLine('Poids constaté ${kg(o.weighed!)}', detail: true),
+        if (o.bottleCode != null) TicketLine(tr('Bouteille ${o.bottleCode}', 'Bottle ${o.bottleCode}'), detail: true),
+        if (o.weighed != null) TicketLine(tr('Poids constaté ${kg(o.weighed!)}', 'Weight measured ${kg(o.weighed!)}'), detail: true),
         if (delivered && o.type.isGas && o.type.isDelivery)
-          const TicketLine('Pesée et contrôle faits devant vous', detail: true),
+          TicketLine(tr('Pesée et contrôle faits devant vous', 'Weighed and checked in front of you'), detail: true),
       ],
       total: o.total,
       paymentLabel: o.payment.label,
       note: switch (o.status) {
-        OrderStatus.cancelled => 'COMMANDE ANNULÉE · aucun paiement demandé',
-        OrderStatus.failed => 'Livraison non aboutie',
+        OrderStatus.cancelled => tr('COMMANDE ANNULÉE · aucun paiement demandé', 'ORDER CANCELLED · no payment due'),
+        OrderStatus.failed => tr('Livraison non aboutie', 'Delivery not completed'),
         OrderStatus.closed || OrderStatus.delivered => null,
-        _ => 'Commande ${o.status.label.toLowerCase()} · ${_payWhen(o.type)}',
+        _ => tr('Commande ${o.status.label.toLowerCase()} · ${_payWhen(o.type)}', 'Order ${o.status.label.toLowerCase()} · ${_payWhen(o.type)}'),
       },
       noteIsAlert: o.status == OrderStatus.cancelled || o.status == OrderStatus.failed,
     );
   }
 
   static String _title(OrderType t, bool done) => switch ((t.isPurchase, done)) {
-        (true, true) => 'TICKET D\'ACHAT',
-        (true, false) => 'BON DE RETRAIT',
-        (false, true) => 'TICKET DE LIVRAISON',
-        (false, false) => 'BON DE COMMANDE',
+        (true, true) => tr('TICKET D\'ACHAT', 'PURCHASE RECEIPT'),
+        (true, false) => tr('BON DE RETRAIT', 'PICKUP SLIP'),
+        (false, true) => tr('TICKET DE LIVRAISON', 'DELIVERY RECEIPT'),
+        (false, false) => tr('BON DE COMMANDE', 'ORDER SLIP'),
       };
 
-  static String _payWhen(OrderType t) => t.isPurchase ? 'à payer au retrait' : 'à payer à la livraison';
+  static String _payWhen(OrderType t) => t.isPurchase ? tr('à payer au retrait', 'pay on pickup') : tr('à payer à la livraison', 'pay on delivery');
 
   // --------------------------------------------------------------------
   // Commande d'un client suivie par le vendeur du site
@@ -155,28 +156,28 @@ class TicketData {
       at: o.deliveredAt ?? o.createdAt,
       code: o.bottleCode,
       info: [
-        ('Commande', o.ref),
+        (tr('Commande', 'Order'), o.ref),
         ('Type', o.type.label),
-        if (siteName != null && siteName.isNotEmpty) ('Site', siteName),
+        if (siteName != null && siteName.isNotEmpty) (tr('Site', 'Site'), siteName),
         ('Date', _dateTime(o.deliveredAt ?? o.createdAt)),
-        ('Client', o.clientName),
-        if (o.clientPhone.isNotEmpty) ('Tél.', '+224 ${o.clientPhone}'),
-        if (o.type.isDelivery) ('Adresse', o.landmark.isEmpty ? o.area : '${o.area}, ${o.landmark}'),
-        (o.type.isPurchase ? 'Heure de passage' : 'Créneau', o.slot),
-        if (o.driverName != null) ('Livreur', o.driverName!),
+        (tr('Client', 'Customer'), o.clientName),
+        if (o.clientPhone.isNotEmpty) (tr('Tél.', 'Phone'), '+224 ${o.clientPhone}'),
+        if (o.type.isDelivery) (tr('Adresse', 'Address'), o.landmark.isEmpty ? o.area : '${o.area}, ${trv(o.landmark)}'),
+        (o.type.isPurchase ? tr('Heure de passage', 'Visit time') : tr('Créneau', 'Time slot'), trv(o.slot)),
+        if (o.driverName != null) (tr('Livreur', 'Driver'), o.driverName!),
       ],
       lines: [
         TicketLine(o.type.what(o.format), price: gnf(o.amount)),
-        if (o.bottleCode != null) TicketLine('Bouteille ${o.bottleCode}', detail: true),
-        if (o.weighed != null) TicketLine('Poids constaté ${kg(o.weighed!)}', detail: true),
+        if (o.bottleCode != null) TicketLine(tr('Bouteille ${o.bottleCode}', 'Bottle ${o.bottleCode}'), detail: true),
+        if (o.weighed != null) TicketLine(tr('Poids constaté ${kg(o.weighed!)}', 'Weight measured ${kg(o.weighed!)}'), detail: true),
       ],
       total: o.amount,
       paymentLabel: o.payment.label,
       note: switch (o.status) {
-        OrderStatus.cancelled => 'COMMANDE ANNULÉE · aucun paiement demandé',
-        OrderStatus.failed => 'Livraison non aboutie',
+        OrderStatus.cancelled => tr('COMMANDE ANNULÉE · aucun paiement demandé', 'ORDER CANCELLED · no payment due'),
+        OrderStatus.failed => tr('Livraison non aboutie', 'Delivery not completed'),
         OrderStatus.closed || OrderStatus.delivered => null,
-        _ => 'Commande ${o.status.label.toLowerCase()} · ${_payWhen(o.type)}',
+        _ => tr('Commande ${o.status.label.toLowerCase()} · ${_payWhen(o.type)}', 'Order ${o.status.label.toLowerCase()} · ${_payWhen(o.type)}'),
       },
       noteIsAlert: o.status == OrderStatus.cancelled || o.status == OrderStatus.failed,
     );
@@ -188,30 +189,30 @@ class TicketData {
   factory TicketData.fromCourse(Course c, {String? driverName, String? emptyCode}) {
     final empty = c.returnedEmpty ?? emptyCode;
     final at = c.closedAt ?? DateTime.now();
-    final checks = c.safety.entries.map((e) => '${e.key} ${e.value ? 'OK' : 'à revoir'}').join(', ');
+    final checks = c.safety.entries.map((e) => '${trv(e.key)} ${e.value ? 'OK' : tr('à revoir', 'to review')}').join(', ');
     return TicketData(
-      title: 'TICKET DE LIVRAISON',
+      title: tr('TICKET DE LIVRAISON', 'DELIVERY RECEIPT'),
       number: c.ref,
       at: at,
       code: c.bottleCode,
       info: [
-        ('Course', c.ref),
+        (tr('Course', 'Run'), c.ref),
         ('Type', c.type.label),
         ('Date', _dateTime(at)),
-        ('Client', c.clientName),
-        ('Adresse', c.landmark.isEmpty ? c.area : '${c.area}, ${c.landmark}'),
-        if (driverName != null) ('Livreur', driverName),
+        (tr('Client', 'Customer'), c.clientName),
+        (tr('Adresse', 'Address'), c.landmark.isEmpty ? c.area : '${c.area}, ${trv(c.landmark)}'),
+        if (driverName != null) (tr('Livreur', 'Driver'), driverName),
       ],
       lines: [
         TicketLine(c.type.what(c.format), price: gnf(c.amount)),
-        if (c.bottleCode != null) TicketLine('Bouteille ${c.bottleCode}', detail: true),
-        if (c.weight != null) TicketLine('Poids constaté ${kg(c.weight!)}', detail: true),
-        if (empty != null) TicketLine('Vide repris $empty', detail: true),
-        if (checks.isNotEmpty) TicketLine('Contrôles : $checks', detail: true),
+        if (c.bottleCode != null) TicketLine(tr('Bouteille ${c.bottleCode}', 'Bottle ${c.bottleCode}'), detail: true),
+        if (c.weight != null) TicketLine(tr('Poids constaté ${kg(c.weight!)}', 'Weight measured ${kg(c.weight!)}'), detail: true),
+        if (empty != null) TicketLine(tr('Vide repris $empty', 'Empty returned $empty'), detail: true),
+        if (checks.isNotEmpty) TicketLine(tr('Contrôles : $checks', 'Checks: $checks'), detail: true),
       ],
       total: c.amount,
       paymentLabel: c.payment.label,
-      note: c.status == 'failed' ? 'Livraison non aboutie' : (c.receiptSent ? 'Reçu envoyé par WhatsApp' : null),
+      note: c.status == 'failed' ? tr('Livraison non aboutie', 'Delivery not completed') : (c.receiptSent ? tr('Reçu envoyé par WhatsApp', 'Receipt sent by WhatsApp') : null),
       noteIsAlert: c.status == 'failed',
     );
   }

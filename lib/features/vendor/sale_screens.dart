@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -37,13 +38,13 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
   Future<void> _scanEmpty() async {
     final code = await ScannerScreen.open(
       context,
-      title: 'Bouteille vide reprise',
-      hint: 'Scannez la collerette de la bouteille vide rendue par le client',
+      title: tr('Bouteille vide reprise', 'Returned empty bottle'),
+      hint: tr('Scannez la collerette de la bouteille vide rendue par le client', 'Scan the collar of the empty bottle returned by the customer'),
       validator: (c) {
         final f = formatFromCode(c);
-        if (f == null) return 'Ce QR n\'est pas une collerette blue energy.';
-        if (f != _format) return 'Le vide doit être du même format (${_format.label}).';
-        if (c == widget.bottleCode) return 'C\'est la bouteille vendue.';
+        if (f == null) return tr('Ce QR n\'est pas une collerette blue energy.', 'This QR code is not a blue energy collar.');
+        if (f != _format) return tr('Le vide doit être du même format (${_format.label}).', 'The empty must be the same format (${_format.label}).');
+        if (c == widget.bottleCode) return tr('C\'est la bouteille vendue.', 'That is the bottle being sold.');
         return null;
       },
     );
@@ -55,12 +56,12 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
       final go = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Vide non scanné'),
-          content: const Text(
-              'Pour un échange, scannez la bouteille vide reprise. Elle met à jour le parc. Enregistrer quand même ?'),
+          title: Text(tr('Vide non scanné', 'Empty not scanned')),
+          content: Text(
+              tr('Pour un échange, scannez la bouteille vide reprise. Elle met à jour le parc. Enregistrer quand même ?', 'For an exchange, scan the returned empty bottle. It updates the bottle fleet. Save anyway?')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Scanner le vide')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Scanner le vide', 'Scan the empty'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Enregistrer', 'Save'))),
           ],
         ),
       );
@@ -89,7 +90,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
     final unknown = app.isUnknownForSite(widget.bottleCode);
     final amount = _type == SaleType.exchange ? _format.price : _format.price + _format.deposit;
     return Scaffold(
-      appBar: AppBar(title: const Text('Nouvelle vente')),
+      appBar: AppBar(title: Text(tr('Nouvelle vente', 'New sale'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         const OfflineBanner(),
         BeCard(
@@ -100,7 +101,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(widget.bottleCode,
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
-                Text('${_format.label} · pleine',
+                Text(tr('${_format.label} · pleine', '${_format.label} · full'),
                     style: const TextStyle(color: BE.muted, fontSize: 13)),
               ]),
             ),
@@ -113,17 +114,17 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                   color: BE.orangeLight, borderRadius: BorderRadius.circular(14)),
-              child: const Text(
-                  'Bouteille non enregistrée dans le stock de votre site. La vente sera vérifiée par le dashboard.',
-                  style: TextStyle(color: BE.orange, fontSize: 13)),
+              child: Text(
+                  tr('Bouteille non enregistrée dans le stock de votre site. La vente sera vérifiée par le dashboard.', 'This bottle is not registered in your site’s stock. The sale will be checked by the dashboard.'),
+                  style: const TextStyle(color: BE.orange, fontSize: 13)),
             ),
           ),
-        const SectionTitle('Type de vente'),
+        SectionTitle(tr('Type de vente', 'Sale type')),
         Row(children: [
           Expanded(
             child: ChoicePill(
-              label: 'Échange',
-              sub: 'vide repris · ${gnf(_format.price)}',
+              label: tr('Échange', 'Exchange'),
+              sub: tr('vide repris · ${gnf(_format.price)}', 'empty returned · ${gnf(_format.price)}'),
               selected: _type == SaleType.exchange,
               onTap: () => setState(() => _type = SaleType.exchange),
             ),
@@ -131,8 +132,8 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: ChoicePill(
-              label: '1re bouteille',
-              sub: '+ consigne ${gnf(_format.deposit)}',
+              label: tr('1re bouteille', '1st bottle'),
+              sub: tr('+ consigne ${gnf(_format.deposit)}', '+ deposit ${gnf(_format.deposit)}'),
               selected: _type == SaleType.firstBottle,
               onTap: () => setState(() {
                 _type = SaleType.firstBottle;
@@ -142,7 +143,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
           ),
         ]),
         if (_type == SaleType.exchange) ...[
-          const SectionTitle('Bouteille vide reprise'),
+          SectionTitle(tr('Bouteille vide reprise', 'Returned empty bottle')),
           BeCard(
             onTap: _scanEmpty,
             padding: const EdgeInsets.all(12),
@@ -152,7 +153,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
                   fg: _empty == null ? BE.blue : BE.green),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(_empty ?? 'Scanner le vide rendu par le client',
+                child: Text(_empty ?? tr('Scanner le vide rendu par le client', 'Scan the empty returned by the customer'),
                     style: TextStyle(
                         fontWeight: _empty == null ? FontWeight.w400 : FontWeight.w500,
                         color: _empty == null ? BE.blue : BE.text)),
@@ -161,16 +162,16 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
             ]),
           ),
         ],
-        const SectionTitle('Paiement'),
+        SectionTitle(tr('Paiement', 'Payment')),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final p in [PaymentMethod.cash, PaymentMethod.orangeMoney, PaymentMethod.momo])
             ChoicePill(label: p.label, selected: _pay == p, onTap: () => setState(() => _pay = p)),
         ]),
-        const SectionTitle('Client (facultatif)'),
+        SectionTitle(tr('Client (facultatif)', 'Customer (optional)')),
         TextField(
           controller: _name,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'Nom du client'),
+          decoration: InputDecoration(hintText: tr('Nom du client', 'Customer name')),
         ),
         const SizedBox(height: 8),
         TextField(
@@ -180,18 +181,18 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(9),
           ],
-          decoration: const InputDecoration(
-              hintText: 'Numéro du client (reçu SMS)', prefixText: '+224 '),
+          decoration: InputDecoration(
+              hintText: tr('Numéro du client (reçu SMS)', 'Customer number (SMS receipt)'), prefixText: '+224 '),
         ),
         const SizedBox(height: 18),
         BeCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: KeyValue('Total', gnf(amount, withUnit: true), bold: true),
+          child: KeyValue(tr('Total', 'Total'), gnf(amount, withUnit: true), bold: true),
         ),
         const SizedBox(height: 14),
         FilledButton(
           onPressed: _busy ? null : _save,
-          child: const Text('Enregistrer la vente'),
+          child: Text(tr('Enregistrer la vente', 'Save sale')),
         ),
       ]),
     );
@@ -214,8 +215,8 @@ class SaleRecordedScreen extends StatelessWidget {
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         if (!app.online)
-          const Center(
-            child: StatusChip('Hors ligne · la vente est gardée sur le téléphone',
+          Center(
+            child: StatusChip(tr('Hors ligne · la vente est gardée sur le téléphone', 'Offline · the sale is kept on the phone'),
                 tone: ChipTone.orange, icon: Icons.wifi_off),
           ),
         const SizedBox(height: 18),
@@ -229,14 +230,14 @@ class SaleRecordedScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(
-          child: Text('Vente enregistrée', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
+        Center(
+          child: Text(tr('Vente enregistrée', 'Sale saved'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
         ),
         const SizedBox(height: 4),
         Text(
           pending
-              ? 'Elle partira seule vers le dashboard dès le retour du réseau. Rien à refaire.'
-              : 'Elle est arrivée au dashboard.',
+              ? tr('Elle partira seule vers le dashboard dès le retour du réseau. Rien à refaire.', 'It will be sent to the dashboard automatically when the network returns. Nothing else to do.')
+              : tr('Elle est arrivée au dashboard.', 'It has reached the dashboard.'),
           textAlign: TextAlign.center,
           style: const TextStyle(color: BE.muted),
         ),
@@ -244,21 +245,21 @@ class SaleRecordedScreen extends StatelessWidget {
         BeCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           child: Column(children: [
-            KeyValue('Bouteille vendue', sale.bottleCode, bold: true),
+            KeyValue(tr('Bouteille vendue', 'Bottle sold'), sale.bottleCode, bold: true),
             KeyValue('Type', sale.type.label),
-            if (sale.emptyReturned != null) KeyValue('Vide repris', sale.emptyReturned!),
-            KeyValue('Paiement', '${sale.payment.label} · ${gnf(sale.amount)} GNF'),
-            KeyValue('Heure de vente', hhmm(sale.scannedAt)),
+            if (sale.emptyReturned != null) KeyValue(tr('Vide repris', 'Empty returned'), sale.emptyReturned!),
+            KeyValue(tr('Paiement', 'Payment'), '${sale.payment.label} · ${gnf(sale.amount)} GNF'),
+            KeyValue(tr('Heure de vente', 'Sale time'), hhmm(sale.scannedAt)),
             const Divider(height: 10),
             Row(children: [
-              const Text('Statut', style: TextStyle(color: BE.muted)),
+              Text(tr('Statut', 'Status'), style: const TextStyle(color: BE.muted)),
               const Spacer(),
               pending
-                  ? const StatusChip('En attente d\'envoi',
+                  ? StatusChip(tr('En attente d\'envoi', 'Waiting to be sent'),
                       tone: ChipTone.orange, icon: Icons.cloud_off_outlined)
                   : sale.sync == SyncStatus.synced
-                      ? const StatusChip('Synchronisée', tone: ChipTone.green, icon: Icons.check)
-                      : const StatusChip('Refusée', tone: ChipTone.red),
+                      ? StatusChip(tr('Synchronisée', 'Synced'), tone: ChipTone.green, icon: Icons.check)
+                      : StatusChip(tr('Refusée', 'Rejected'), tone: ChipTone.red),
             ]),
             const SizedBox(height: 6),
           ]),
@@ -272,8 +273,8 @@ class SaleRecordedScreen extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(pending
-                    ? 'Reçu SMS envoyé avec la synchronisation'
-                    : 'Reçu SMS envoyé au +224 ${sale.customerPhone}'),
+                    ? tr('Reçu SMS envoyé avec la synchronisation', 'SMS receipt sent with the sync')
+                    : tr('Reçu SMS envoyé au +224 ${sale.customerPhone}', 'SMS receipt sent to +224 ${sale.customerPhone}')),
               ),
             ]),
           ),
@@ -282,9 +283,9 @@ class SaleRecordedScreen extends StatelessWidget {
         BeCard(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Stock ${sale.format.label} après vente',
+            Text(tr('Stock ${sale.format.label} après vente', 'Stock ${sale.format.label} after sale'),
                 style: const TextStyle(color: BE.muted, fontSize: 13)),
-            Text('${st.full(sale.format)} pleines · ${st.empty(sale.format)} vides',
+            Text(tr('${st.full(sale.format)} pleines · ${st.empty(sale.format)} vides', '${st.full(sale.format)} full · ${st.empty(sale.format)} empty'),
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
           ]),
         ),
@@ -292,16 +293,16 @@ class SaleRecordedScreen extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () => openSaleTicket(context, sale),
           icon: const Icon(Icons.receipt_long_outlined),
-          label: const Text('Voir et imprimer le ticket'),
+          label: Text(tr('Voir et imprimer le ticket', 'View and print receipt')),
         ),
         const SizedBox(height: 8),
         FilledButton.icon(
           onPressed: () => Navigator.pop(context, true),
           icon: const Icon(Icons.qr_code_scanner),
-          label: const Text('Vente suivante'),
+          label: Text(tr('Vente suivante', 'Next sale')),
         ),
         const SizedBox(height: 8),
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Terminer')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Terminer', 'Finish'))),
       ]),
     );
   }

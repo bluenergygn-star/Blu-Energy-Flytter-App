@@ -1,3 +1,4 @@
+import '../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
@@ -77,7 +78,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ]),
         actions: [
           IconButton(
-            onPressed: () => toast(context, 'Appel en cours…'),
+            onPressed: () => toast(context, tr('Appel en cours…', 'Calling…')),
             icon: const Icon(Icons.call_outlined, color: BE.blue),
           ),
         ],
@@ -102,11 +103,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 for (final q in widget.quickReplies)
                   ActionChip(
                     label: Text(q,
-                        style: TextStyle(color: q.contains('fuite') || q.contains('problème') ? BE.red : BE.blue)),
+                        style: TextStyle(color: q.contains('fuite') || q.contains('problème') || q.contains('leak') || q.contains('problem') ? BE.red : BE.blue)),
                     onPressed: () => _send(q),
                     backgroundColor: Colors.white,
                     side: BorderSide(
-                        color: q.contains('fuite') || q.contains('problème') ? BE.red : BE.blue),
+                        color: q.contains('fuite') || q.contains('problème') || q.contains('leak') || q.contains('problem') ? BE.red : BE.blue),
                   ),
               ]),
           ]),
@@ -121,7 +122,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   controller: _ctrl,
                   onSubmitted: _send,
                   decoration: InputDecoration(
-                    hintText: 'Écrire un message',
+                    hintText: tr('Écrire un message', 'Write a message'),
                     prefixIcon: const Icon(Icons.attach_file, color: BE.muted),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(30)),
                     enabledBorder: OutlineInputBorder(

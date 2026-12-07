@@ -1,3 +1,5 @@
+import '../core/i18n.dart';
+import 'language_switch.dart';
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
@@ -16,7 +18,7 @@ class ProfileScreen extends StatelessWidget {
     final app = AppScope.of(context);
     final s = app.session!;
     return Scaffold(
-      appBar: AppBar(title: const Text('Mon compte'), automaticallyImplyLeading: false),
+      appBar: AppBar(title: Text(tr('Mon compte', 'My account')), automaticallyImplyLeading: false),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         BeCard(
           child: Row(children: [
@@ -28,26 +30,28 @@ class ProfileScreen extends StatelessWidget {
                 Text('+224 ${s.phone}', style: const TextStyle(color: BE.muted)),
                 const SizedBox(height: 6),
                 StatusChip(
-                  s.role == Role.vendor ? 'Vendeur · ${app.site.name}' : s.role.label,
+                  s.role == Role.vendor ? tr('Vendeur · ${app.site.name}', 'Seller · ${app.site.name}') : s.role.label,
                 ),
               ]),
             ),
           ]),
         ),
         ...extra,
-        const SectionTitle('Synchronisation'),
+        SectionTitle(tr('Langue', 'Language')),
+        const Center(child: LanguageSwitch()),
+        SectionTitle(tr('Synchronisation', 'Sync')),
         BeCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           child: Column(children: [
-            KeyValue('Réseau', app.online ? 'En ligne' : 'Hors ligne',
+            KeyValue(tr('Réseau', 'Network'), app.online ? tr('En ligne', 'Online') : tr('Hors ligne', 'Offline'),
                 vColor: app.online ? BE.green : BE.orange),
-            KeyValue('En attente d\'envoi', '${app.pendingCount}'),
-            KeyValue('Dernier envoi', app.lastSync == null ? '—' : hhmm(app.lastSync!)),
+            KeyValue(tr('En attente d\'envoi', 'Waiting to be sent'), '${app.pendingCount}'),
+            KeyValue(tr('Dernier envoi', 'Last sent'), app.lastSync == null ? '—' : hhmm(app.lastSync!)),
             const Divider(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Simuler une coupure de réseau'),
-              subtitle: const Text('Pour tester le mode hors ligne'),
+              title: Text(tr('Simuler une coupure de réseau', 'Simulate a network outage')),
+              subtitle: Text(tr('Pour tester le mode hors ligne', 'To test offline mode')),
               value: app.simulateOffline,
               onChanged: app.setSimulateOffline,
             ),
@@ -57,7 +61,7 @@ class ProfileScreen extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: app.flush,
                   icon: const Icon(Icons.sync),
-                  label: const Text('Envoyer maintenant'),
+                  label: Text(tr('Envoyer maintenant', 'Send now')),
                 ),
               ),
           ]),
@@ -69,12 +73,12 @@ class ProfileScreen extends StatelessWidget {
               final ok = await showDialog<bool>(
                 context: context,
                 builder: (ctx) => AlertDialog(
-                  title: const Text('Envois en attente'),
+                  title: Text(tr('Envois en attente', 'Pending items')),
                   content: Text(
-                      '${app.pendingCount} envoi(s) ne sont pas encore partis. Ils restent sur le téléphone et partiront à la prochaine connexion.'),
+                      tr('${app.pendingCount} envoi(s) ne sont pas encore partis. Ils restent sur le téléphone et partiront à la prochaine connexion.', '${app.pendingCount} item(s) have not been sent yet. They stay on the phone and will be sent at the next connection.')),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-                    TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Se déconnecter')),
+                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler', 'Cancel'))),
+                    TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Se déconnecter', 'Log out'))),
                   ],
                 ),
               );
@@ -83,12 +87,12 @@ class ProfileScreen extends StatelessWidget {
             await app.logout();
           },
           icon: const Icon(Icons.logout),
-          label: const Text('Se déconnecter'),
+          label: Text(tr('Se déconnecter', 'Log out')),
         ),
         if (app.api.isDemo)
           TextButton(
             onPressed: app.resetDemo,
-            child: const Text('Réinitialiser la démonstration', style: TextStyle(color: BE.muted)),
+            child: Text(tr('Réinitialiser la démonstration', 'Reset the demo'), style: const TextStyle(color: BE.muted)),
           ),
         const SizedBox(height: 12),
         const Center(

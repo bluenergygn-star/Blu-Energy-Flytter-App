@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/scanner_screen.dart';
@@ -16,9 +17,9 @@ class StockScreen extends StatelessWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Mon stock'),
+          title: Text(tr('Mon stock', 'My stock')),
           automaticallyImplyLeading: false,
-          bottom: const TabBar(tabs: [Tab(text: 'Bouteilles'), Tab(text: 'Matériel')]),
+          bottom: TabBar(tabs: [Tab(text: tr('Bouteilles', 'Bottles')), Tab(text: tr('Matériel', 'Equipment'))]),
         ),
         body: const TabBarView(children: [_BottlesTab(), _EquipmentTab()]),
       ),
@@ -40,7 +41,7 @@ class _BottlesTab extends StatelessWidget {
         builder: (ctx, set) => Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Demander un réassort', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+            Text(tr('Demander un réassort', 'Request a restock'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
             const SizedBox(height: 14),
             Row(children: [
               for (final f in BottleFormat.values) ...[
@@ -52,7 +53,7 @@ class _BottlesTab extends StatelessWidget {
             ]),
             const SizedBox(height: 14),
             Row(children: [
-              const Text('Quantité', style: TextStyle(fontSize: 15)),
+              Text(tr('Quantité', 'Quantity'), style: const TextStyle(fontSize: 15)),
               const Spacer(),
               IconButton(
                   onPressed: qty > 5 ? () => set(() => qty -= 5) : null,
@@ -61,7 +62,7 @@ class _BottlesTab extends StatelessWidget {
               IconButton(onPressed: () => set(() => qty += 5), icon: const Icon(Icons.add_circle_outline)),
             ]),
             const SizedBox(height: 12),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Envoyer la demande')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Envoyer la demande', 'Send request'))),
           ]),
         ),
       ),
@@ -69,7 +70,7 @@ class _BottlesTab extends StatelessWidget {
     if (ok == true) {
       await app.requestRestock(format, qty);
       if (context.mounted) {
-        toast(context, app.online ? 'Demande envoyée au dépôt' : 'Demande gardée, envoyée au retour du réseau');
+        toast(context, app.online ? tr('Demande envoyée au dépôt', 'Request sent to the depot') : tr('Demande gardée, envoyée au retour du réseau', 'Request saved, sent when the network returns'));
       }
     }
   }
@@ -88,15 +89,15 @@ class _BottlesTab extends StatelessWidget {
               Text(f.label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
               const Spacer(),
               st.low(f)
-                  ? const StatusChip('Sous le seuil', tone: ChipTone.red)
-                  : const StatusChip('Correct', tone: ChipTone.green),
+                  ? StatusChip(tr('Sous le seuil', 'Below threshold'), tone: ChipTone.red)
+                  : StatusChip(tr('Correct', 'OK'), tone: ChipTone.green),
             ]),
             const SizedBox(height: 10),
             Row(children: [
-              _num('Pleines', st.full(f), st.low(f) ? BE.red : BE.text),
-              _num('Vides', st.empty(f), BE.text),
-              _num('Capacité', st.capacity(f), BE.faint),
-              _num('Seuil', st.threshold(f), BE.faint),
+              _num(tr('Pleines', 'Full'), st.full(f), st.low(f) ? BE.red : BE.text),
+              _num(tr('Vides', 'Empty'), st.empty(f), BE.text),
+              _num(tr('Capacité', 'Capacity'), st.capacity(f), BE.faint),
+              _num(tr('Seuil', 'Threshold'), st.threshold(f), BE.faint),
             ]),
             const SizedBox(height: 10),
             ThinBar(st.full(f) / st.capacity(f), color: st.low(f) ? BE.red : BE.blue),
@@ -112,8 +113,8 @@ class _BottlesTab extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Réassort en route', style: TextStyle(fontWeight: FontWeight.w500)),
-                Text('${r.from} · ${r.expected.length} × ${r.format.label} · bon ${r.ref}',
+                Text(tr('Réassort en route', 'Restock on the way'), style: const TextStyle(fontWeight: FontWeight.w500)),
+                Text(tr('${r.from} · ${r.expected.length} × ${r.format.label} · bon ${r.ref}', '${r.from} · ${r.expected.length} × ${r.format.label} · note ${r.ref}'),
                     style: const TextStyle(color: BE.muted, fontSize: 12.5)),
               ]),
             ),
@@ -128,17 +129,17 @@ class _BottlesTab extends StatelessWidget {
                 ? null
                 : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RestockScreen())),
             icon: const Icon(Icons.qr_code_scanner),
-            label: const Text('Réceptionner'),
+            label: Text(tr('Réceptionner', 'Receive')),
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: FilledButton(onPressed: () => _request(context), child: const Text('Demander')),
+          child: FilledButton(onPressed: () => _request(context), child: Text(tr('Demander', 'Request'))),
         ),
       ]),
       const SizedBox(height: 12),
-      const Text('Le stock est aussi visible au dashboard et sur la carte des dépôts.',
-          textAlign: TextAlign.center, style: TextStyle(color: BE.muted, fontSize: 12.5)),
+      Text(tr('Le stock est aussi visible au dashboard et sur la carte des dépôts.', 'Stock is also visible on the dashboard and the depot map.'),
+          textAlign: TextAlign.center, style: const TextStyle(color: BE.muted, fontSize: 12.5)),
     ]);
   }
 
@@ -167,21 +168,21 @@ class _EquipmentTab extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Signaler : ${e.name}'),
+        title: Text(tr('Signaler : ${e.name}', 'Report: ${trv(e.name)}')),
         content: TextField(
           controller: ctrl,
-          decoration: const InputDecoration(hintText: 'Ex. : la balance affiche un écart'),
+          decoration: InputDecoration(hintText: tr('Ex. : la balance affiche un écart', 'E.g. the scale shows a discrepancy')),
           maxLines: 3,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Signaler')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler', 'Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Signaler', 'Report'))),
         ],
       ),
     );
     if (ok == true) {
       await app.reportEquipment(e, ctrl.text);
-      if (context.mounted) toast(context, 'Signalement transmis au dashboard');
+      if (context.mounted) toast(context, tr('Signalement transmis au dashboard', 'Report sent to the dashboard'));
     }
   }
 
@@ -191,9 +192,9 @@ class _EquipmentTab extends StatelessWidget {
     if (e.kind == EquipmentKind.fixed) {
       status = e.ok
           ? const StatusChip('OK', tone: ChipTone.green)
-          : const StatusChip('Signalé', tone: ChipTone.red);
+          : StatusChip(tr('Signalé', 'Reported'), tone: ChipTone.red);
     } else {
-      status = e.low ? const StatusChip('Bas', tone: ChipTone.red) : const SizedBox.shrink();
+      status = e.low ? StatusChip(tr('Bas', 'Low'), tone: ChipTone.red) : const SizedBox.shrink();
     }
     return InkWell(
       onLongPress: () => _report(context, e),
@@ -204,8 +205,8 @@ class _EquipmentTab extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(e.name, style: const TextStyle(fontWeight: FontWeight.w500)),
-              Text(e.detail, style: const TextStyle(color: BE.muted, fontSize: 12.5)),
+              Text(trv(e.name), style: const TextStyle(fontWeight: FontWeight.w500)),
+              Text(trv(e.detail), style: const TextStyle(color: BE.muted, fontSize: 12.5)),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -216,11 +217,11 @@ class _EquipmentTab extends StatelessWidget {
           ]),
           if (e.kind == EquipmentKind.accessory)
             IconButton(
-              tooltip: 'Vendre 1',
+              tooltip: tr('Vendre 1', 'Sell 1'),
               onPressed: e.quantity > 0
                   ? () async {
                       await app.sellAccessory(e);
-                      if (context.mounted) toast(context, '1 × ${e.name} vendu');
+                      if (context.mounted) toast(context, tr('1 × ${e.name} vendu', '1 × ${trv(e.name)} sold'));
                     }
                   : null,
               icon: const Icon(Icons.remove_shopping_cart_outlined, size: 20),
@@ -245,11 +246,11 @@ class _EquipmentTab extends StatelessWidget {
           ]),
         );
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Équipement du point de vente', style: TextStyle(color: BE.muted)),
+      Text(tr('Équipement du point de vente', 'Point of sale equipment'), style: const TextStyle(color: BE.muted)),
       const SizedBox(height: 6),
       group(fixed),
       const SizedBox(height: 16),
-      const Text('Accessoires à vendre', style: TextStyle(color: BE.muted)),
+      Text(tr('Accessoires à vendre', 'Accessories for sale'), style: const TextStyle(color: BE.muted)),
       const SizedBox(height: 6),
       group(acc),
       const SizedBox(height: 16),
@@ -262,7 +263,7 @@ class _EquipmentTab extends StatelessWidget {
               for (final e in app.equipment)
                 ListTile(
                   leading: Icon(equipmentIcon(e.icon)),
-                  title: Text(e.name),
+                  title: Text(trv(e.name)),
                   onTap: () => Navigator.pop(ctx, e),
                 ),
             ]),
@@ -270,11 +271,11 @@ class _EquipmentTab extends StatelessWidget {
           if (e != null && context.mounted) await _report(context, e);
         },
         icon: const Icon(Icons.report_problem_outlined),
-        label: const Text('Signaler un matériel défaillant'),
+        label: Text(tr('Signaler un matériel défaillant', 'Report faulty equipment')),
       ),
       const SizedBox(height: 8),
-      const Text('Appui long sur une ligne pour la signaler.',
-          textAlign: TextAlign.center, style: TextStyle(color: BE.muted, fontSize: 12)),
+      Text(tr('Appui long sur une ligne pour la signaler.', 'Long-press a line to report it.'),
+          textAlign: TextAlign.center, style: const TextStyle(color: BE.muted, fontSize: 12)),
     ]);
   }
 }
@@ -287,13 +288,13 @@ class RestockScreen extends StatelessWidget {
     final app = AppScope.read(context);
     final code = await ScannerScreen.open(
       context,
-      title: 'Réception du réassort',
-      hint: 'Scannez chaque bouteille pleine reçue du dépôt',
+      title: tr('Réception du réassort', 'Restock reception'),
+      hint: tr('Scannez chaque bouteille pleine reçue du dépôt', 'Scan each full bottle received from the depot'),
       validator: (c) {
         final r = app.restock;
-        if (r == null) return 'Aucun réassort en cours.';
-        if (!r.expected.contains(c)) return 'Bouteille absente du bon ${r.ref}.';
-        if (r.scanned.contains(c)) return 'Déjà scannée.';
+        if (r == null) return tr('Aucun réassort en cours.', 'No restock in progress.');
+        if (!r.expected.contains(c)) return tr('Bouteille absente du bon ${r.ref}.', 'Bottle not on note ${r.ref}.');
+        if (r.scanned.contains(c)) return tr('Déjà scannée.', 'Already scanned.');
         return null;
       },
     );
@@ -311,14 +312,14 @@ class RestockScreen extends StatelessWidget {
     final r = app.restock;
     if (r == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Réception du réassort')),
-        body: const Center(child: Text('Aucun réassort en cours.')),
+        appBar: AppBar(title: Text(tr('Réception du réassort', 'Restock reception'))),
+        body: Center(child: Text(tr('Aucun réassort en cours.', 'No restock in progress.'))),
       );
     }
     final done = r.scanned.length;
     final total = r.expected.length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Réception du réassort')),
+      appBar: AppBar(title: Text(tr('Réception du réassort', 'Restock reception'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         const OfflineBanner(),
         BeCard(
@@ -329,7 +330,7 @@ class RestockScreen extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${r.from} → ${app.site.name}', style: const TextStyle(fontWeight: FontWeight.w500)),
-                  Text('Bon ${r.ref} · ${r.driver}', style: const TextStyle(color: BE.muted, fontSize: 12.5)),
+                  Text(tr('Bon ${r.ref} · ${r.driver}', 'Note ${r.ref} · ${r.driver}'), style: const TextStyle(color: BE.muted, fontSize: 12.5)),
                 ]),
               ),
             ]),
@@ -338,7 +339,7 @@ class RestockScreen extends StatelessWidget {
               Text('$done', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w500)),
               Text(' / $total', style: const TextStyle(fontSize: 18, color: BE.faint)),
               const Spacer(),
-              StatusChip('${r.format.label} pleines'),
+              StatusChip(tr('${r.format.label} pleines', '${r.format.label} full')),
             ]),
             const SizedBox(height: 8),
             ThinBar(done / total),
@@ -359,7 +360,7 @@ class RestockScreen extends StatelessWidget {
                   Expanded(
                       child: Text(c,
                           style: TextStyle(color: r.scanned.contains(c) ? BE.text : BE.faint))),
-                  Text(r.scanned.contains(c) ? 'reçue' : 'à scanner',
+                  Text(r.scanned.contains(c) ? tr('reçue', 'received') : tr('à scanner', 'to scan'),
                       style: const TextStyle(color: BE.muted, fontSize: 12)),
                 ]),
               ),
@@ -372,14 +373,14 @@ class RestockScreen extends StatelessWidget {
             const Icon(Icons.autorenew, color: BE.blue),
             const SizedBox(width: 10),
             Expanded(
-                child: Text('${app.stock.empty(r.format)} vides repartent avec le tricycle à la clôture')),
+                child: Text(tr('${app.stock.empty(r.format)} vides repartent avec le tricycle à la clôture', '${app.stock.empty(r.format)} empties leave with the tricycle at closing'))),
           ]),
         ),
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: done < total ? () => _scan(context) : null,
           icon: const Icon(Icons.qr_code_scanner),
-          label: Text(done == 0 ? 'Commencer le scan' : 'Continuer le scan'),
+          label: Text(done == 0 ? tr('Commencer le scan', 'Start scanning') : tr('Continuer le scan', 'Continue scanning')),
         ),
         const SizedBox(height: 8),
         OutlinedButton(
@@ -390,11 +391,11 @@ class RestockScreen extends StatelessWidget {
                     final ok = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        title: const Text('Réception incomplète'),
-                        content: Text('${total - done} bouteille(s) manquante(s). Elles seront signalées au dashboard.'),
+                        title: Text(tr('Réception incomplète', 'Incomplete reception')),
+                        content: Text(tr('${total - done} bouteille(s) manquante(s). Elles seront signalées au dashboard.', '${total - done} bottle(s) missing. They will be reported to the dashboard.')),
                         actions: [
-                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Clôturer')),
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler', 'Cancel'))),
+                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Clôturer', 'Close'))),
                         ],
                       ),
                     );
@@ -402,11 +403,11 @@ class RestockScreen extends StatelessWidget {
                   }
                   await app.closeRestock();
                   if (context.mounted) {
-                    toast(context, 'Réassort réceptionné · stock mis à jour');
+                    toast(context, tr('Réassort réceptionné · stock mis à jour', 'Restock received · stock updated'));
                     Navigator.pop(context);
                   }
                 },
-          child: const Text('Clôturer la réception'),
+          child: Text(tr('Clôturer la réception', 'Close reception')),
         ),
       ]),
     );

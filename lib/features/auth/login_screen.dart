@@ -1,3 +1,5 @@
+import '../../common/language_switch.dart';
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -15,12 +17,12 @@ class _DemoProfile {
   final IconData icon;
 }
 
-const _demoProfiles = [
-  _DemoProfile('622450000', 'Client', 'Aïssatou Bah', 'Commander et suivre ma livraison',
+List<_DemoProfile> get _demoProfiles => [
+  _DemoProfile('622450000', tr('Client', 'Customer'), 'Aïssatou Bah', tr('Commander et suivre ma livraison', 'Order and track my delivery'),
       Icons.shopping_bag_outlined),
-  _DemoProfile('661170000', 'Livreur', 'Mamadou Diallo', 'Mes courses et mes livraisons',
+  _DemoProfile('661170000', tr('Livreur', 'Driver'), 'Mamadou Diallo', tr('Mes courses et mes livraisons', 'My runs and deliveries'),
       Icons.local_shipping_outlined),
-  _DemoProfile('651230000', 'Vendeur', 'Saran Keïta · Relais Taouyah', 'Ventes, stock et caisse',
+  _DemoProfile('651230000', tr('Vendeur', 'Seller'), 'Saran Keïta · Relais Taouyah', tr('Ventes, stock et caisse', 'Sales, stock and cash'),
       Icons.storefront_outlined),
 ];
 
@@ -55,7 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final app = AppScope.read(context);
     final phone = _phone.text.replaceAll(' ', '');
     if (phone.length < 9) {
-      toast(context, 'Entrez votre numéro à 9 chiffres', error: true);
+      toast(context, tr('Entrez votre numéro à 9 chiffres', 'Enter your 9-digit number'), error: true);
       return;
     }
     setState(() => _busy = true);
@@ -64,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
         await app.requestOtp(phone);
         if (!mounted) return;
         setState(() => _codeSent = true);
-        toast(context, 'Code envoyé par SMS au +224 $phone');
+        toast(context, tr('Code envoyé par SMS au +224 $phone', 'Code sent by SMS to +224 $phone'));
       } else {
         await app.verifyOtp(phone, _code.text);
       }
@@ -135,25 +137,25 @@ class _LoginScreenState extends State<LoginScreen> {
                       padding: EdgeInsets.fromLTRB(
                           22, 26, 22, 24 + MediaQuery.of(context).padding.bottom),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('Bienvenue',
-                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
+                        Text(tr('Bienvenue', 'Welcome'),
+                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
                         const SizedBox(height: 4),
-                        const Text('Connectez-vous avec votre numéro de téléphone',
-                            style: TextStyle(color: BE.muted, fontSize: 14)),
+                        Text(tr('Connectez-vous avec votre numéro de téléphone', 'Sign in with your phone number'),
+                            style: const TextStyle(color: BE.muted, fontSize: 14)),
                         if (app.api.isDemo) ...[
                           const SizedBox(height: 22),
-                          const Row(children: [
+                          Row(children: [
                             Expanded(
-                              child: Text('Choisissez un profil',
-                                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                              child: Text(tr('Choisissez un profil', 'Choose a profile'),
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                             ),
-                            StatusChip('Démo', tone: ChipTone.orange),
+                            StatusChip(tr('Démo', 'Demo'), tone: ChipTone.orange),
                           ]),
                           const SizedBox(height: 10),
                           for (final p in _demoProfiles) ...[
                             _ProfileTile(
                               profile: p,
-                              selected: identical(p, selected),
+                              selected: p.phone == selected?.phone,
                               onTap: () => _pick(p),
                             ),
                             const SizedBox(height: 10),
@@ -161,7 +163,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                         const SizedBox(height: 14),
                         _Field(
-                          label: 'Numéro de téléphone',
+                          label: tr('Numéro de téléphone', 'Phone number'),
                           child: Row(children: [
                             Container(
                               height: 54,
@@ -196,7 +198,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         if (_codeSent) ...[
                           const SizedBox(height: 14),
                           _Field(
-                            label: 'Code reçu par SMS',
+                            label: tr('Code reçu par SMS', 'Code received by SMS'),
                             child: TextField(
                               controller: _code,
                               keyboardType: TextInputType.number,
@@ -219,7 +221,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   height: 22,
                                   child: CircularProgressIndicator(
                                       strokeWidth: 2.5, color: Colors.white))
-                              : Text(_codeSent ? 'Continuer' : 'Recevoir le code'),
+                              : Text(_codeSent ? tr('Continuer', 'Continue') : tr('Recevoir le code', 'Get the code')),
                         ),
                         if (_codeSent && !_busy)
                           Center(
@@ -228,15 +230,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                 _codeSent = false;
                                 _code.clear();
                               }),
-                              child: const Text('Changer de numéro'),
+                              child: Text(tr('Changer de numéro', 'Change number')),
                             ),
                           ),
                         const SizedBox(height: 10),
-                        const Center(
+                        const Center(child: LanguageSwitch()),
+                        const SizedBox(height: 10),
+                        Center(
                           child: Text(
-                            'Un numéro de téléphone ouvre un seul espace : client, livreur ou vendeur',
+                            tr('Un numéro de téléphone ouvre un seul espace : client, livreur ou vendeur', 'One phone number opens a single space: customer, driver or seller'),
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: BE.faint, fontSize: 12.5),
+                            style: const TextStyle(color: BE.faint, fontSize: 12.5),
                           ),
                         ),
                       ]),
@@ -255,10 +259,10 @@ class _LoginScreenState extends State<LoginScreen> {
 class _Brand extends StatelessWidget {
   const _Brand();
   @override
-  Widget build(BuildContext context) => const Column(children: [
-        BlueSymbol(size: 72, bg: Colors.white, fg: BE.blue),
-        SizedBox(height: 14),
-        Row(
+  Widget build(BuildContext context) => Column(children: [
+        const BlueSymbol(size: 72, bg: Colors.white, fg: BE.blue),
+        const SizedBox(height: 14),
+        const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -272,8 +276,8 @@ class _Brand extends StatelessWidget {
             ),
           ],
         ),
-        SizedBox(height: 8),
-        Text('Livré. Pesé. Sécurisé.', style: TextStyle(color: Color(0xFFC7D6F3), fontSize: 14)),
+        const SizedBox(height: 8),
+        Text(tr('Livré. Pesé. Sécurisé.', 'Delivered. Weighed. Secured.'), style: const TextStyle(color: Color(0xFFC7D6F3), fontSize: 14)),
       ]);
 }
 

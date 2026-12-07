@@ -1,3 +1,4 @@
+import '../core/i18n.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -36,32 +37,32 @@ class ApiClient {
     final r = await http
         .post(_u('/auth/otp'), headers: _headers, body: jsonEncode({'phone': phone}))
         .timeout(const Duration(seconds: 15));
-    if (r.statusCode >= 300) throw ApiException('Envoi du code impossible');
+    if (r.statusCode >= 300) throw ApiException(tr('Envoi du code impossible', 'Could not send the code'));
   }
 
   /// Vérifie le code. C'est le serveur qui décide du rôle du compte.
   Future<UserSession> verifyOtp(String phone, String code) async {
     if (isDemo) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
-      if (code.length != 4) throw ApiException('Code incorrect');
+      if (code.length != 4) throw ApiException(tr('Code incorrect', 'Wrong code'));
       return _demoAccount(phone);
     }
     final r = await http
         .post(_u('/auth/verify'),
             headers: _headers, body: jsonEncode({'phone': phone, 'code': code}))
         .timeout(const Duration(seconds: 15));
-    if (r.statusCode >= 300) throw ApiException('Code incorrect');
+    if (r.statusCode >= 300) throw ApiException(tr('Code incorrect', 'Wrong code'));
     final j = jsonDecode(r.body) as Map<String, dynamic>;
     // Un numéro = une seule catégorie, décidée par le serveur. Le personnel du dashboard
     // (admin, dispatch…) n'a pas d'espace dans l'application.
     final role = roleFromServer(j['role']);
     if (role == null) {
-      throw ApiException('Ce numéro n\'a pas d\'espace dans l\'application. '
-          'Contactez blue energy.');
+      throw ApiException(tr('Ce numéro n\'a pas d\'espace dans l\'application. '
+          'Contactez blue energy.', 'This number has no space in the app. Contact blue energy.'));
     }
     if (role == Role.vendor && (j['siteId'] ?? j['site_id']) == null) {
-      throw ApiException('Ce compte vendeur n\'est rattaché à aucun point de vente. '
-          'Contactez blue energy.');
+      throw ApiException(tr('Ce compte vendeur n\'est rattaché à aucun point de vente. '
+          'Contactez blue energy.', 'This seller account is not attached to any point of sale. Contact blue energy.'));
     }
     return UserSession.fromJson({'phone': phone, ...j});
   }
@@ -116,12 +117,12 @@ class ApiClient {
       // Refus métier (bouteille bloquée, déjà vendue…) : ne pas retenter.
       try {
         final j = jsonDecode(r.body) as Map<String, dynamic>;
-        return (j['message'] as String?) ?? 'Refusée par le dashboard';
+        return (j['message'] as String?) ?? tr('Refusée par le dashboard', 'Rejected by the dashboard');
       } catch (_) {
-        return 'Refusée par le dashboard';
+        return tr('Refusée par le dashboard', 'Rejected by the dashboard');
       }
     }
-    if (r.statusCode >= 300) throw ApiException('Serveur indisponible');
+    if (r.statusCode >= 300) throw ApiException(tr('Serveur indisponible', 'Server unavailable'));
     return null;
   }
 
@@ -143,7 +144,7 @@ class ApiClient {
         .get(_u('/notifications${since == null ? '' : '?since=${Uri.encodeQueryComponent(since)}'}'),
             headers: _headers)
         .timeout(const Duration(seconds: 15));
-    if (r.statusCode >= 300) throw ApiException('Notifications indisponibles');
+    if (r.statusCode >= 300) throw ApiException(tr('Notifications indisponibles', 'Notifications unavailable'));
     return (jsonDecode(r.body) as List<dynamic>)
         .map((e) => AppNotification.fromServer(Map<String, dynamic>.from(e as Map)))
         .toList();
@@ -154,7 +155,7 @@ class ApiClient {
   Future<List<Map<String, dynamic>>?> fetchMyOrders() async {
     if (isDemo || token == null) return null;
     final r = await http.get(_u('/orders'), headers: _headers).timeout(const Duration(seconds: 15));
-    if (r.statusCode >= 300) throw ApiException('Commandes indisponibles');
+    if (r.statusCode >= 300) throw ApiException(tr('Commandes indisponibles', 'Orders unavailable'));
     return (jsonDecode(r.body) as List<dynamic>)
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
@@ -165,7 +166,7 @@ class ApiClient {
   Future<List<SiteOrder>?> fetchSiteOrders() async {
     if (isDemo || token == null) return null;
     final r = await http.get(_u('/vendor/orders'), headers: _headers).timeout(const Duration(seconds: 15));
-    if (r.statusCode >= 300) throw ApiException('Commandes indisponibles');
+    if (r.statusCode >= 300) throw ApiException(tr('Commandes indisponibles', 'Orders unavailable'));
     return (jsonDecode(r.body) as List<dynamic>)
         .map((e) => SiteOrder.fromServer(Map<String, dynamic>.from(e as Map)))
         .toList();

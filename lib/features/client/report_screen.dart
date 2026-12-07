@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
@@ -36,7 +37,7 @@ class _ReportScreenState extends State<ReportScreen> {
   Widget build(BuildContext context) {
     final o = widget.order;
     return Scaffold(
-      appBar: AppBar(title: const Text('Signaler un problème')),
+      appBar: AppBar(title: Text(tr('Signaler un problème', 'Report a problem'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         if (o != null)
           BeCard(
@@ -49,7 +50,7 @@ class _ReportScreenState extends State<ReportScreen> {
               ),
             ]),
           ),
-        const SectionTitle('Quel est le problème ?'),
+        SectionTitle(tr('Quel est le problème ?', 'What is the problem?')),
         GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
@@ -74,7 +75,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Icon(icon, size: 20, color: urgent ? BE.red : BE.blue),
                     const SizedBox(height: 4),
-                    Text(label, style: TextStyle(fontSize: 13, color: urgent ? BE.red : BE.text)),
+                    Text(trv(label), style: TextStyle(fontSize: 13, color: urgent ? BE.red : BE.text)),
                   ]),
                 ),
               ),
@@ -85,16 +86,16 @@ class _ReportScreenState extends State<ReportScreen> {
             margin: const EdgeInsets.only(top: 12),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: BE.red, borderRadius: BorderRadius.circular(14)),
-            child: const Text(
-              'Urgence : fermez le robinet de la bouteille, ouvrez les fenêtres, n\'allumez ni flamme ni interrupteur. Un technicien est prévenu.',
-              style: TextStyle(color: Colors.white),
+            child: Text(
+              tr('Urgence : fermez le robinet de la bouteille, ouvrez les fenêtres, n\'allumez ni flamme ni interrupteur. Un technicien est prévenu.', 'Emergency: close the bottle valve, open the windows, do not light a flame or touch switches. A technician has been alerted.'),
+              style: const TextStyle(color: Colors.white),
             ),
           ),
         const SizedBox(height: 12),
         TextField(
           controller: _text,
           maxLines: 3,
-          decoration: const InputDecoration(hintText: 'Décrivez ce qui ne va pas'),
+          decoration: InputDecoration(hintText: tr('Décrivez ce qui ne va pas', 'Describe what is wrong')),
         ),
         const SizedBox(height: 10),
         BeCard(
@@ -104,7 +105,7 @@ class _ReportScreenState extends State<ReportScreen> {
             Icon(_photo ? Icons.check_circle : Icons.photo_camera_outlined, color: _photo ? BE.green : BE.blue),
             const SizedBox(width: 10),
             Expanded(
-                child: Text(_photo ? 'Photo ajoutée' : 'Ajoutez une photo de la bouteille ou de la collerette',
+                child: Text(_photo ? tr('Photo ajoutée', 'Photo added') : tr('Ajoutez une photo de la bouteille ou de la collerette', 'Add a photo of the bottle or the seal collar'),
                     style: const TextStyle(color: BE.muted))),
           ]),
         ),
@@ -113,10 +114,10 @@ class _ReportScreenState extends State<ReportScreen> {
           onPressed: _type == null
               ? null
               : () {
-                  toast(context, 'Signalement envoyé. Un conseiller vous répond rapidement.');
+                  toast(context, tr('Signalement envoyé. Un conseiller vous répond rapidement.', 'Report sent. An adviser will reply shortly.'));
                   Navigator.pop(context);
                 },
-          child: const Text('Envoyer le signalement'),
+          child: Text(tr('Envoyer le signalement', 'Send the report')),
         ),
       ]),
     );

@@ -2,6 +2,8 @@
 /// Les mêmes objets circulent entre l'application, le back-office et le dashboard.
 library;
 
+import '../core/i18n.dart';
+
 enum Role { client, driver, vendor }
 
 /// Catégorie d'un compte telle que la renvoie le serveur (noms français de la base
@@ -16,16 +18,16 @@ Role? roleFromServer(Object? name) => switch (name) {
 
 extension RoleLabel on Role {
   String get label => switch (this) {
-        Role.client => 'Client',
-        Role.driver => 'Livreur',
-        Role.vendor => 'Vendeur',
+        Role.client => tr('Client', 'Customer'),
+        Role.driver => tr('Livreur', 'Driver'),
+        Role.vendor => tr('Vendeur', 'Seller'),
       };
 }
 
 enum BottleFormat { kg6, kg12 }
 
 extension BottleFormatX on BottleFormat {
-  String get label => this == BottleFormat.kg6 ? '6 kg' : '12,5 kg';
+  String get label => this == BottleFormat.kg6 ? '6 kg' : tr('12,5 kg', '12.5 kg');
   double get weight => this == BottleFormat.kg6 ? 6.0 : 12.5;
 
   /// Prix homologué de la recharge (échange).
@@ -45,8 +47,8 @@ extension PaymentLabel on PaymentMethod {
   String get label => switch (this) {
         PaymentMethod.orangeMoney => 'Orange Money',
         PaymentMethod.momo => 'MTN MoMo',
-        PaymentMethod.cash => 'Espèces',
-        PaymentMethod.wallet => 'Portefeuille gaz',
+        PaymentMethod.cash => tr('Espèces', 'Cash'),
+        PaymentMethod.wallet => tr('Portefeuille gaz', 'Gas wallet'),
       };
   static PaymentMethod fromName(String n) =>
       PaymentMethod.values.firstWhere((p) => p.name == n,
@@ -84,7 +86,7 @@ class UserSession {
   /// Une catégorie inconnue n'est jamais remplacée par « client » : on refuse la session.
   factory UserSession.fromJson(Map<String, dynamic> j) {
     final role = roleFromServer(j['role']);
-    if (role == null) throw FormatException('Catégorie de compte inconnue : ${j['role']}');
+    if (role == null) throw FormatException(tr('Catégorie de compte inconnue : ${j['role']}', 'Unknown account category: ${j['role']}'));
     return UserSession(
       phone: j['phone'] as String,
       name: j['name'] as String,
@@ -134,6 +136,7 @@ class Depot {
   /// « 7h », « 20h30 »
   static String hourLabel(int minutes) {
     final h = minutes ~/ 60, m = minutes % 60;
+    if (isEnglish) return '$h:${m.toString().padLeft(2, '0')}';
     return m == 0 ? '${h}h' : '${h}h${m.toString().padLeft(2, '0')}';
   }
 
@@ -187,14 +190,14 @@ extension OrderStatusLabel on OrderStatus {
   bool get cancellable => this == OrderStatus.received || this == OrderStatus.assigned;
 
   String get label => switch (this) {
-        OrderStatus.cancelled => 'Annulée',
-        OrderStatus.received => 'Reçue',
-        OrderStatus.assigned => 'Affectée',
-        OrderStatus.prepared => 'Préparée',
-        OrderStatus.onTheWay => 'En route',
-        OrderStatus.delivered => 'Livrée',
-        OrderStatus.closed => 'Clôturée',
-        OrderStatus.failed => 'Échec',
+        OrderStatus.cancelled => tr('Annulée', 'Cancelled'),
+        OrderStatus.received => tr('Reçue', 'Received'),
+        OrderStatus.assigned => tr('Affectée', 'Assigned'),
+        OrderStatus.prepared => tr('Préparée', 'Prepared'),
+        OrderStatus.onTheWay => tr('En route', 'On the way'),
+        OrderStatus.delivered => tr('Livrée', 'Delivered'),
+        OrderStatus.closed => tr('Clôturée', 'Closed'),
+        OrderStatus.failed => tr('Échec', 'Failed'),
       };
 }
 
@@ -270,12 +273,12 @@ class OrderType {
   bool get isDelivery => mode == OrderMode.delivery;
 
   /// « Livraison de gaz », « Achat de gaz », « Livraison de matériel », « Achat de matériel »
-  String get label => '${isPurchase ? 'Achat' : 'Livraison'} de ${isGas ? 'gaz' : 'matériel'}';
+  String get label => tr('${isPurchase ? 'Achat' : 'Livraison'} de ${isGas ? 'gaz' : 'matériel'}', '${isGas ? 'Gas' : 'Equipment'} ${isPurchase ? 'purchase' : 'delivery'}');
 
   /// Ce qui est commandé : « Recharge 12,5 kg » ou « Détendeur × 2 ».
   String what(BottleFormat f) => isGas
-      ? '${isPurchase ? 'Gaz' : 'Recharge'} ${f.label}'
-      : '${itemName ?? 'Matériel'}${qty > 1 ? ' × $qty' : ''}';
+      ? '${isPurchase ? tr('Gaz', 'Gas') : tr('Recharge', 'Refill')} ${f.label}'
+      : '${itemName == null ? tr('Matériel', 'Equipment') : trv(itemName!)}${qty > 1 ? ' × $qty' : ''}';
 
   int get unitPrice => equipmentCatalog.where((e) => e.code == itemCode).firstOrNull?.price ?? 0;
 
@@ -368,7 +371,7 @@ class GasOrder {
   factory GasOrder.fromServer(Map<String, dynamic> r) => GasOrder(
         ref: r['ref'] as String,
         format: r['format'] == 'kg6' ? BottleFormat.kg6 : BottleFormat.kg12,
-        address: (r['area'] as String?)?.isNotEmpty == true ? r['area'] as String : 'Adresse non précisée',
+        address: (r['area'] as String?)?.isNotEmpty == true ? r['area'] as String : tr('Adresse non précisée', 'No address given'),
         landmark: (r['landmark'] as String?) ?? '',
         slot: (r['slot'] as String?) ?? '',
         payment: switch (r['payment']) {
@@ -497,7 +500,7 @@ enum SaleType { exchange, firstBottle }
 
 extension SaleTypeLabel on SaleType {
   String get label =>
-      this == SaleType.exchange ? 'Échange' : '1re bouteille + consigne';
+      this == SaleType.exchange ? tr('Échange', 'Exchange') : tr('1re bouteille + consigne', '1st bottle + deposit');
 }
 
 /// Vente scannée au comptoir par un vendeur. Enregistrée d'abord sur le
@@ -664,7 +667,7 @@ class SiteOrder {
 
   factory SiteOrder.fromJson(Map<String, dynamic> j) => SiteOrder(
         ref: j['ref'] as String,
-        clientName: (j['clientName'] as String?) ?? 'Client',
+        clientName: (j['clientName'] as String?) ?? tr('Client', 'Customer'),
         clientPhone: (j['clientPhone'] as String?) ?? '',
         format: BottleFormat.values.asNameMap()[j['format']] ?? BottleFormat.kg12,
         area: (j['area'] as String?) ?? '',
@@ -693,7 +696,7 @@ class SiteOrder {
     };
     return SiteOrder(
       ref: j['ref'] as String,
-      clientName: (j['client'] as String?) ?? 'Client',
+      clientName: (j['client'] as String?) ?? tr('Client', 'Customer'),
       clientPhone: (j['phone'] as String?) ?? '',
       format: fmt,
       area: (j['area'] as String?) ?? '',

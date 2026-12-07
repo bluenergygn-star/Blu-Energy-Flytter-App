@@ -1,3 +1,4 @@
+import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/chat_screen.dart';
@@ -22,12 +23,12 @@ class CourseDetailScreen extends StatelessWidget {
     final app = AppScope.read(context);
     if (course.bottleCode == null) {
       final code = await ScannerScreen.open(context,
-          title: 'Scan au dépôt',
-          hint: 'Scannez la bouteille ${course.format.label} pour ${course.clientName}',
+          title: tr('Scan au dépôt', 'Depot scan'),
+          hint: tr('Scannez la bouteille ${course.format.label} pour ${course.clientName}', 'Scan the ${course.format.label} bottle for ${course.clientName}'),
           validator: (c) {
             final f = formatFromCode(c);
-            if (f == null) return 'Ce QR n\'est pas une collerette blue energy.';
-            if (f != course.format) return 'La course demande une ${course.format.label}.';
+            if (f == null) return tr('Ce QR n\'est pas une collerette blue energy.', 'This QR code is not a blue energy collar.');
+            if (f != course.format) return tr('La course demande une ${course.format.label}.', 'The run requires a ${course.format.label}.');
             return null;
           });
       if (code == null || !context.mounted) return;
@@ -44,17 +45,17 @@ class CourseDetailScreen extends StatelessWidget {
       context: context,
       showDragHandle: true,
       builder: (ctx) => ListView(shrinkWrap: true, children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Text('Motif d\'échec', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Text(tr('Motif d\'échec', 'Reason for failure'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
         ),
         for (final r in ['Client absent', 'Adresse introuvable', 'Client injoignable', 'Refus du client', 'Autre'])
-          ListTile(title: Text(r), onTap: () => Navigator.pop(ctx, r)),
+          ListTile(title: Text(trv(r)), onTap: () => Navigator.pop(ctx, r)),
       ]),
     );
     if (reason == null || !context.mounted) return;
     AppScope.read(context).failCourse(course, reason);
-    toast(context, 'Course renvoyée au dispatch · relance automatique');
+    toast(context, tr('Course renvoyée au dispatch · relance automatique', 'Run sent back to dispatch · automatic retry'));
     Navigator.pop(context);
   }
 
@@ -63,12 +64,12 @@ class CourseDetailScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Matériel remis ?'),
-        content: Text('${course.type.what(course.format)} remis à ${course.clientName}. '
-            '${gnf(course.amount, withUnit: true)} · ${course.payment.label}.'),
+        title: Text(tr('Matériel remis ?', 'Equipment handed over?')),
+        content: Text(tr('${course.type.what(course.format)} remis à ${course.clientName}. '
+            '${gnf(course.amount, withUnit: true)} · ${course.payment.label}.', '${course.type.what(course.format)} handed to ${course.clientName}. ${gnf(course.amount, withUnit: true)} · ${course.payment.label}.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Pas encore')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Oui, remis')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Pas encore', 'Not yet'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Oui, remis', 'Yes, handed over'))),
         ],
       ),
     );
@@ -109,14 +110,14 @@ class CourseDetailScreen extends StatelessWidget {
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
-                  child: Text('Créneau : ${c.slot}',
+                  child: Text(tr('Créneau : ${c.slot}', 'Time slot: ${trv(c.slot)}'),
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
                 ),
                 if (!done)
                   PopupMenuButton<String>(
                     onSelected: (_) => _fail(context),
-                    itemBuilder: (_) => const [PopupMenuItem(value: 'fail', child: Text('Signaler un échec'))],
+                    itemBuilder: (_) => [PopupMenuItem(value: 'fail', child: Text(tr('Signaler un échec', 'Report a failure')))],
                   ),
               ]),
               const SizedBox(height: 6),
@@ -128,7 +129,7 @@ class CourseDetailScreen extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(c.clientName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                    Text('Client depuis ${c.clientSince} · ${c.clientOrders} commandes',
+                    Text(tr('Client depuis ${c.clientSince} · ${c.clientOrders} commandes', 'Customer for ${trv(c.clientSince)} · ${c.clientOrders} orders'),
                         style: const TextStyle(color: BE.muted, fontSize: 12.5)),
                   ]),
                 ),
@@ -136,7 +137,7 @@ class CourseDetailScreen extends StatelessWidget {
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => ChatScreen(
                             title: c.clientName,
-                            subtitle: 'Commande ${c.ref} · numéros masqués',
+                            subtitle: tr('Commande ${c.ref} · numéros masqués', 'Order ${c.ref} · numbers hidden'),
                             initial: MockData.driverChat.map((m) => ChatMessage(m.text, mine: !m.mine, time: m.time)).toList())))),
                 const SizedBox(width: 8),
                 Material(
@@ -144,7 +145,7 @@ class CourseDetailScreen extends StatelessWidget {
                   shape: const CircleBorder(),
                   child: InkWell(
                     customBorder: const CircleBorder(),
-                    onTap: () => toast(context, 'Appel masqué vers ${c.clientName}…'),
+                    onTap: () => toast(context, tr('Appel masqué vers ${c.clientName}…', 'Masked call to ${c.clientName}…')),
                     child: const SizedBox(width: 40, height: 40, child: Icon(Icons.call, color: Colors.white, size: 19)),
                   ),
                 ),
@@ -153,7 +154,7 @@ class CourseDetailScreen extends StatelessWidget {
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Icon(Icons.place_outlined, color: BE.blue, size: 20),
                 const SizedBox(width: 6),
-                Expanded(child: Text('${c.area} · ${c.landmark}')),
+                Expanded(child: Text('${c.area} · ${trv(c.landmark)}')),
               ]),
               if (c.note.isNotEmpty) ...[
                 const SizedBox(height: 10),
@@ -163,7 +164,7 @@ class CourseDetailScreen extends StatelessWidget {
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Icon(Icons.sticky_note_2_outlined, color: BE.orange, size: 18),
                     const SizedBox(width: 8),
-                    Expanded(child: Text('« ${c.note} »', style: const TextStyle(color: Color(0xFF8A5300)))),
+                    Expanded(child: Text('« ${trv(c.note)} »', style: const TextStyle(color: Color(0xFF8A5300)))),
                   ]),
                 ),
               ],
@@ -173,12 +174,12 @@ class CourseDetailScreen extends StatelessWidget {
                 child: Column(children: [
                   KeyValue('Type', c.type.label),
                   if (c.type.isGas)
-                    KeyValue('Bouteille', '${c.format.label} · échange')
+                    KeyValue(tr('Bouteille', 'Bottle'), tr('${c.format.label} · échange', '${c.format.label} · exchange'))
                   else
-                    KeyValue('Matériel à remplacer', c.type.what(c.format)),
-                  if (c.bottleCode != null) KeyValue('Référence', c.bottleCode!),
-                  KeyValue('Montant', gnf(c.amount, withUnit: true)),
-                  KeyValue('Paiement', '${c.payment.label} à la livraison'),
+                    KeyValue(tr('Matériel à remplacer', 'Equipment to replace'), c.type.what(c.format)),
+                  if (c.bottleCode != null) KeyValue(tr('Référence', 'Reference'), c.bottleCode!),
+                  KeyValue(tr('Montant', 'Amount'), gnf(c.amount, withUnit: true)),
+                  KeyValue(tr('Paiement', 'Payment'), tr('${c.payment.label} à la livraison', '${c.payment.label} on delivery')),
                 ]),
               ),
               const SizedBox(height: 14),
@@ -186,19 +187,19 @@ class CourseDetailScreen extends StatelessWidget {
                 Row(children: [
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(minimumSize: const Size(100, 50)),
-                    onPressed: () => toast(context, 'Appel du dispatch…'),
-                    child: const Text('Dispatch'),
+                    onPressed: () => toast(context, tr('Appel du dispatch…', 'Calling dispatch…')),
+                    child: Text(tr('Dispatch', 'Dispatch')),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: c.type.isEquipment
                         ? FilledButton(
                             onPressed: () => _handOverEquipment(context),
-                            child: const Text('Remettre le matériel'),
+                            child: Text(tr('Remettre le matériel', 'Hand over equipment')),
                           )
                         : FilledButton(
                             onPressed: () => _scanAndGo(context),
-                            child: Text(c.bottleCode == null ? 'Scanner la bouteille et partir' : 'Partir'),
+                            child: Text(c.bottleCode == null ? tr('Scanner la bouteille et partir', 'Scan the bottle and leave') : tr('Partir', 'Leave')),
                           ),
                   ),
                 ]),
@@ -231,12 +232,12 @@ class EnRouteScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(color: BE.dark, borderRadius: BorderRadius.circular(16)),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.turn_right, color: Colors.white, size: 28),
-                      SizedBox(width: 8),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.turn_right, color: Colors.white, size: 28),
+                      const SizedBox(width: 8),
                       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('300 m', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
-                        Text('à droite, après la mosquée', style: TextStyle(color: Color(0xFFC9D0DA), fontSize: 12)),
+                        const Text('300 m', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+                        Text(tr('à droite, après la mosquée', 'turn right, after the mosque'), style: const TextStyle(color: Color(0xFFC9D0DA), fontSize: 12)),
                       ]),
                     ]),
                   ),
@@ -254,9 +255,9 @@ class EnRouteScreen extends StatelessWidget {
             top: false,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
-                _metric('1,4 km', 'distance'),
-                _metric('6 min', 'restantes'),
-                _metric(hhmm(eta), 'arrivée', end: true),
+                _metric(tr('1,4 km', '1.4 km'), tr('distance', 'distance')),
+                _metric('6 min', tr('restantes', 'remaining')),
+                _metric(hhmm(eta), tr('arrivée', 'arrival'), end: true),
               ]),
               const SizedBox(height: 12),
               const ThinBar(.7, height: 5),
@@ -270,17 +271,17 @@ class EnRouteScreen extends StatelessWidget {
                     Text('${c.ref} · ${c.format.label}', style: const TextStyle(color: BE.muted, fontSize: 12.5)),
                   ]),
                 ),
-                StatusChip(c.slot, tone: ChipTone.dark),
+                StatusChip(trv(c.slot), tone: ChipTone.dark),
               ]),
               const SizedBox(height: 6),
               Row(children: [
                 const Icon(Icons.place_outlined, size: 16, color: BE.blue),
                 const SizedBox(width: 4),
-                Expanded(child: Text(c.landmark, style: const TextStyle(color: BE.muted, fontSize: 12.5))),
+                Expanded(child: Text(trv(c.landmark), style: const TextStyle(color: BE.muted, fontSize: 12.5))),
               ]),
               const SizedBox(height: 14),
               SlideToConfirm(
-                label: 'Glisser : je suis arrivé',
+                label: tr('Glisser : je suis arrivé', 'Slide: I have arrived'),
                 onConfirmed: () => Navigator.of(context).pushReplacement(
                     MaterialPageRoute(builder: (_) => DeliveryFlowScreen(course: c))),
               ),
@@ -335,10 +336,10 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_step == 3
-            ? 'Étape 3 sur 7'
+            ? tr('Étape 3 sur 7', 'Step 3 of 7')
             : _step == 4
-                ? 'Étapes 4 à 6 sur 7'
-                : 'Livraison terminée'),
+                ? tr('Étapes 4 à 6 sur 7', 'Steps 4 to 6 of 7')
+                : tr('Livraison terminée', 'Delivery complete')),
         titleTextStyle: const TextStyle(color: BE.muted, fontSize: 14),
         centerTitle: false,
         automaticallyImplyLeading: _step != 7,
@@ -374,8 +375,8 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Chez ${c.clientName}', style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15)),
-              Text('${c.ref} · bouteille ${c.bottleCode ?? '—'}',
+              Text(tr('Chez ${c.clientName}', 'At ${c.clientName}’s'), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15)),
+              Text(tr('${c.ref} · bouteille ${c.bottleCode ?? '—'}', '${c.ref} · bottle ${c.bottleCode ?? '—'}'),
                   style: const TextStyle(color: BE.muted, fontSize: 12.5)),
             ]),
           ),
@@ -394,7 +395,7 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
         padding: const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(color: BE.dark, borderRadius: BorderRadius.circular(22)),
         child: Column(children: [
-          const Text('Pesez la bouteille devant le client', style: TextStyle(color: Color(0xFFC9D0DA))),
+          Text(tr('Pesez la bouteille devant le client', 'Weigh the bottle in front of the customer'), style: const TextStyle(color: Color(0xFFC9D0DA))),
           const SizedBox(height: 4),
           Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(_weight.isEmpty ? '—' : _weight,
@@ -406,7 +407,7 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
           ]),
           const SizedBox(height: 8),
           if (w != null)
-            StatusChip(conform ? 'Conforme au poids annoncé' : 'Écart avec ${kg(target)} annoncés',
+            StatusChip(conform ? tr('Conforme au poids annoncé', 'Matches the stated weight') : tr('Écart avec ${kg(target)} annoncés', 'Differs from the stated ${kg(target)}'),
                 tone: conform ? ChipTone.green : ChipTone.orange, icon: conform ? Icons.check : Icons.warning_amber),
         ]),
       ),
@@ -432,8 +433,8 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
         ],
       ),
       const SizedBox(height: 10),
-      const Text('La livraison ne peut pas être clôturée sans le poids.',
-          textAlign: TextAlign.center, style: TextStyle(color: BE.muted, fontSize: 12.5)),
+      Text(tr('La livraison ne peut pas être clôturée sans le poids.', 'The delivery cannot be closed without the weight.'),
+          textAlign: TextAlign.center, style: const TextStyle(color: BE.muted, fontSize: 12.5)),
       const SizedBox(height: 12),
       FilledButton(
         // Blocage volontaire : impossible de continuer sans poids saisi.
@@ -443,7 +444,7 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
                 AppScope.read(context).courseWeighed(c, w);
                 setState(() => _step = 4);
               },
-        child: const Text('Valider la pesée'),
+        child: Text(tr('Valider la pesée', 'Confirm weight')),
       ),
     ]);
   }
@@ -455,17 +456,17 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
       const SizedBox(height: 14),
       BeCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Contrôle sécurité, avec le client', style: TextStyle(color: BE.muted)),
+          Text(tr('Contrôle sécurité, avec le client', 'Safety check, with the customer'), style: const TextStyle(color: BE.muted)),
           for (final item in c.safety.keys)
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Row(children: [
-                Expanded(child: Text(item, style: const TextStyle(fontSize: 16))),
+                Expanded(child: Text(trv(item), style: const TextStyle(fontSize: 16))),
                 GestureDetector(
                   onTap: () => setState(() => c.safety[item] = !(c.safety[item] ?? true)),
                   child: (c.safety[item] ?? true)
-                      ? const StatusChip('Bon état', tone: ChipTone.green)
-                      : const StatusChip('À remplacer', tone: ChipTone.dark),
+                      ? StatusChip(tr('Bon état', 'Good condition'), tone: ChipTone.green)
+                      : StatusChip(tr('À remplacer', 'To replace'), tone: ChipTone.dark),
                 ),
               ]),
             ),
@@ -474,8 +475,8 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(color: BE.bg, borderRadius: BorderRadius.circular(10)),
-              child: const Text('Remplacement proposé sur place. Le refus du client est noté sur le reçu.',
-                  style: TextStyle(color: BE.muted, fontSize: 12.5)),
+              child: Text(tr('Remplacement proposé sur place. Le refus du client est noté sur le reçu.', 'Replacement offered on site. A refusal by the customer is noted on the receipt.'),
+                  style: const TextStyle(color: BE.muted, fontSize: 12.5)),
             ),
           ],
         ]),
@@ -484,28 +485,28 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
       BeCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         child: Column(children: [
-          KeyValue('Bouteille', '${kg(c.weight ?? 0)} pesée'),
-          KeyValue('Montant', gnf(c.amount, withUnit: true), bold: true),
-          KeyValue('Paiement', c.payment.label),
+          KeyValue(tr('Bouteille', 'Bottle'), tr('${kg(c.weight ?? 0)} pesée', '${kg(c.weight ?? 0)} weighed')),
+          KeyValue(tr('Montant', 'Amount'), gnf(c.amount, withUnit: true), bold: true),
+          KeyValue(tr('Paiement', 'Payment'), c.payment.label),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _paid,
             onChanged: (v) => setState(() => _paid = v ?? false),
-            title: Text(c.payment == PaymentMethod.cash ? 'Espèces reçues' : 'Paiement mobile reçu'),
+            title: Text(c.payment == PaymentMethod.cash ? tr('Espèces reçues', 'Cash received') : tr('Paiement mobile reçu', 'Mobile payment received')),
           ),
         ]),
       ),
       const SizedBox(height: 18),
       SlideToConfirm(
-        label: 'Glisser pour envoyer le reçu',
+        label: tr('Glisser pour envoyer le reçu', 'Slide to send the receipt'),
         enabled: _paid,
         onConfirmed: () => setState(() => _step = 7),
       ),
       if (!_paid)
-        const Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: Text('Confirmez l\'encaissement pour envoyer le reçu.',
-              textAlign: TextAlign.center, style: TextStyle(color: BE.muted, fontSize: 12.5)),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(tr('Confirmez l\'encaissement pour envoyer le reçu.', 'Confirm the payment to send the receipt.'),
+              textAlign: TextAlign.center, style: const TextStyle(color: BE.muted, fontSize: 12.5)),
         ),
     ]);
   }
@@ -518,28 +519,28 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
       const SizedBox(height: 10),
       const Center(child: IconBubble(Icons.check, size: 70, bg: BE.green, fg: Colors.white)),
       const SizedBox(height: 12),
-      const Center(child: Text('Livraison terminée', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500))),
+      Center(child: Text(tr('Livraison terminée', 'Delivery complete'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500))),
       const SizedBox(height: 4),
-      Text('Reçu envoyé par WhatsApp à ${hhmm(DateTime.now())}, avec ${kg(c.weight ?? 0)} et la référence ${c.bottleCode ?? ''}.',
+      Text(tr('Reçu envoyé par WhatsApp à ${hhmm(DateTime.now())}, avec ${kg(c.weight ?? 0)} et la référence ${c.bottleCode ?? ''}.', 'Receipt sent by WhatsApp at ${hhmm(DateTime.now())}, with ${kg(c.weight ?? 0)} and reference ${c.bottleCode ?? ''}.'),
           textAlign: TextAlign.center, style: const TextStyle(color: BE.muted)),
       const SizedBox(height: 18),
-      const Text('Reprendre la bouteille vide · étape 7', style: TextStyle(color: BE.muted)),
+      Text(tr('Reprendre la bouteille vide · étape 7', 'Collect the empty bottle · step 7'), style: const TextStyle(color: BE.muted)),
       const SizedBox(height: 6),
       BeCard(
         onTap: _empty != null
             ? null
             : () async {
                 final code = await ScannerScreen.open(context,
-                    title: 'Reprise du vide',
-                    hint: 'Scannez la bouteille vide du client',
-                    validator: (v) => formatFromCode(v) == null ? 'Ce QR n\'est pas une collerette blue energy.' : null);
+                    title: tr('Reprise du vide', 'Empty collection'),
+                    hint: tr('Scannez la bouteille vide du client', 'Scan the customer’s empty bottle'),
+                    validator: (v) => formatFromCode(v) == null ? tr('Ce QR n\'est pas une collerette blue energy.', 'This QR code is not a blue energy collar.') : null);
                 if (code != null && mounted) setState(() => _empty = code);
               },
         padding: const EdgeInsets.all(12),
         child: Row(children: [
           const Icon(Icons.qr_code_scanner, color: BE.blue),
           const SizedBox(width: 10),
-          Expanded(child: Text(_empty == null ? 'Scanner le vide' : 'Vide $_empty scannée')),
+          Expanded(child: Text(_empty == null ? tr('Scanner le vide', 'Scan the empty') : tr('Vide $_empty scannée', 'Empty $_empty scanned'))),
           if (_empty != null) const StatusChip('OK', tone: ChipTone.green),
         ]),
       ),
@@ -548,7 +549,7 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
         onPressed: () => TicketScreen.open(
             context, TicketData.fromCourse(c, driverName: app.session?.name, emptyCode: _empty)),
         icon: const Icon(Icons.receipt_long_outlined),
-        label: const Text('Voir et imprimer le ticket'),
+        label: Text(tr('Voir et imprimer le ticket', 'View and print receipt')),
       ),
       const SizedBox(height: 10),
       FilledButton(
@@ -564,7 +565,7 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
                   Navigator.of(context).pop();
                 }
               },
-        child: Text(next == null ? 'Clôturer la livraison' : 'Clôturer · course suivante'),
+        child: Text(next == null ? tr('Clôturer la livraison', 'Close the delivery') : tr('Clôturer · course suivante', 'Close · next run')),
       ),
       if (next != null) ...[
         const SizedBox(height: 12),
@@ -574,7 +575,7 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Prochaine course', style: TextStyle(color: Color(0xFFAEB6C2), fontSize: 12)),
+                Text(tr('Prochaine course', 'Next run'), style: const TextStyle(color: Color(0xFFAEB6C2), fontSize: 12)),
                 Text('${next.clientName} · ${next.area} · ${next.format.label}',
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500)),
               ]),

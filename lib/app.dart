@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'common/notification_overlay.dart';
+import 'core/i18n.dart';
 import 'core/theme.dart';
 import 'data/models.dart';
 import 'features/auth/login_screen.dart';
@@ -14,8 +16,36 @@ import 'state/app_state.dart';
 /// Permet à la bannière de notification d'ouvrir le centre de notifications.
 final _navigatorKey = GlobalKey<NavigatorState>();
 
-class BlueEnergyApp extends StatelessWidget {
+class BlueEnergyApp extends StatefulWidget {
   const BlueEnergyApp({super.key});
+
+  @override
+  State<BlueEnergyApp> createState() => _BlueEnergyAppState();
+}
+
+class _BlueEnergyAppState extends State<BlueEnergyApp> {
+  @override
+  void initState() {
+    super.initState();
+    appLanguage.addListener(_onLanguage);
+  }
+
+  @override
+  void dispose() {
+    appLanguage.removeListener(_onLanguage);
+    super.dispose();
+  }
+
+  /// Redessine tous les écrans, y compris les widgets `const`, sans perdre la navigation.
+  void _onLanguage() {
+    void rebuild(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(rebuild);
+    }
+
+    setState(() {});
+    (context as Element).visitChildren(rebuild);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +53,9 @@ class BlueEnergyApp extends StatelessWidget {
       title: 'blue energy',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
+      locale: Locale(appLanguage.value),
+      supportedLocales: const [Locale('fr'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       navigatorKey: _navigatorKey,
       builder: (context, child) => NotificationOverlay(
         navigatorKey: _navigatorKey,
