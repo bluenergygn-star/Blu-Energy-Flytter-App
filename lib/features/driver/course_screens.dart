@@ -1,3 +1,4 @@
+import '../../core/animations.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -517,7 +518,7 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
     final next = app.nextCourse(c);
     return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
       const SizedBox(height: 10),
-      const Center(child: IconBubble(Icons.check, size: 70, bg: BE.green, fg: Colors.white)),
+      const Center(child: SuccessPop(child: IconBubble(Icons.check, size: 70, bg: BE.green, fg: Colors.white))),
       const SizedBox(height: 12),
       Center(child: Text(tr('Livraison terminée', 'Delivery complete'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500))),
       const SizedBox(height: 4),

@@ -274,17 +274,18 @@ class SectionTitle extends StatelessWidget {
 
 /// Barre de progression fine (stock, capacité).
 class ThinBar extends StatelessWidget {
-  const ThinBar(this.value, {super.key, this.color = BE.blue, this.height = 6});
+  const ThinBar(this.value, {super.key, this.color = BE.blue, this.height = 6, this.background = const Color(0xFFE8EDF4)});
   final double value;
   final Color color;
   final double height;
+  final Color background;
   @override
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(height),
         child: LinearProgressIndicator(
           value: value.clamp(0.0, 1.0).toDouble(),
           minHeight: height,
-          backgroundColor: const Color(0xFFE8EDF4),
+          backgroundColor: background,
           valueColor: AlwaysStoppedAnimation(color),
         ),
       );

@@ -1,3 +1,4 @@
+import '../../core/animations.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -74,7 +75,7 @@ class _VendorShellState extends State<VendorShell> {
       ]),
     ];
     return Scaffold(
-      body: IndexedStack(index: _index, children: pages),
+      body: FadeIndexedStack(index: _index, children: pages),
       bottomNavigationBar: ScanNavBar(
         items: const [
           Icons.home_outlined,

@@ -1,3 +1,4 @@
+import '../../core/animations.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -178,25 +179,52 @@ class _Tracking extends StatelessWidget {
                       : '${o.driverName} · ${o.status.label.toLowerCase()}',
               style: const TextStyle(color: Colors.white)),
           const SizedBox(height: 16),
-          Row(children: [
-            for (var i = 0; i < shown; i++)
-              Expanded(
-                child: Column(children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: i <= currentShown ? Colors.white : Colors.white.withAlpha(40),
-                      shape: BoxShape.circle,
+          Stack(children: [
+            // Ligne qui se remplit d'une étape à l'autre, du centre du premier rond au dernier.
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: FractionallySizedBox(
+                  widthFactor: (shown - 1) / shown,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 18),
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: currentShown / (shown - 1)),
+                      duration: motion(context, 600),
+                      curve: Curves.easeInOut,
+                      builder: (_, v, __) => ThinBar(v, color: Colors.white, height: 4, background: Colors.white24),
                     ),
-                    child: Icon(purchase ? purchaseIcons[i] : icons[i],
-                        size: 20, color: i <= currentShown ? BE.blue : Colors.white70),
                   ),
-                  const SizedBox(height: 6),
-                  Text(labels[i],
-                      style: TextStyle(color: i <= currentShown ? Colors.white : Colors.white60, fontSize: 12)),
-                ]),
+                ),
               ),
+            ),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var i = 0; i < shown; i++)
+                Expanded(
+                  child: Column(children: [
+                    _stepDot(
+                      current: i == currentShown,
+                      key: ValueKey('step-$i-${i == currentShown}'),
+                      child: AnimatedContainer(
+                        duration: motion(context, 400),
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          // Fond opaque : la ligne ne doit pas se voir à travers.
+                          color: i <= currentShown ? Colors.white : Color.alphaBlend(Colors.white24, BE.blue),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(purchase ? purchaseIcons[i] : icons[i],
+                            size: 20, color: i <= currentShown ? BE.blue : Colors.white70),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(labels[i],
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: i <= currentShown ? Colors.white : Colors.white60, fontSize: 12)),
+                  ]),
+                ),
+            ]),
           ]),
         ]),
       ),
@@ -396,7 +424,7 @@ class BottleVerdictSheet extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            IconBubble(icon, bg: color, fg: Colors.white, size: 44),
+            SuccessPop(child: IconBubble(icon, bg: color, fg: Colors.white, size: 44)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -468,3 +496,7 @@ class BottleVerdictSheet extends StatelessWidget {
     }
   }
 }
+
+/// Rond d'une étape du suivi ; celui de l'étape en cours bat quelques fois.
+Widget _stepDot({required Key key, required bool current, required Widget child}) =>
+    KeyedSubtree(key: key, child: current ? Pulse(child: child) : child);

@@ -1,3 +1,4 @@
+import '../../core/animations.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -53,7 +54,7 @@ class _DriverShellState extends State<DriverShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _index, children: const [CoursesScreen(), ProfileScreen()]),
+      body: FadeIndexedStack(index: _index, children: const [CoursesScreen(), ProfileScreen()]),
       bottomNavigationBar: ScanNavBar(
         items: const [Icons.format_list_bulleted, Icons.person_outline],
         index: _index,

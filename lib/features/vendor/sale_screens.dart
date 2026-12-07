@@ -1,3 +1,4 @@
+import '../../core/animations.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -226,7 +227,7 @@ class SaleRecordedScreen extends StatelessWidget {
             height: 84,
             decoration: const BoxDecoration(color: BE.greenLight, shape: BoxShape.circle),
             alignment: Alignment.center,
-            child: const IconBubble(Icons.check, size: 60, bg: BE.green, fg: Colors.white),
+            child: const SuccessPop(child: IconBubble(Icons.check, size: 60, bg: BE.green, fg: Colors.white)),
           ),
         ),
         const SizedBox(height: 12),
