@@ -138,7 +138,7 @@ Un numéro de téléphone ne peut être que **client, livreur ou vendeur** (ou p
 - `app_sync` réserve chaque envoi à sa catégorie : commande → client, livraison → livreur, vente et réassort → vendeur ;
 - la vue `v_phone_conflicts` doit toujours être vide.
 
-Dans l'application, la catégorie renvoyée à la connexion est la seule utilisée : le personnel du dashboard (admin, dispatch…) ou une catégorie inconnue est refusé, jamais ouvert en « client ». Le mode démonstration (sans `API_URL`) garde ses trois profils d'essai.
+Dans l'application, la catégorie renvoyée à la connexion est la seule utilisée : le personnel du dashboard (admin, dispatch…) ou une catégorie inconnue est refusé, jamais ouvert en « client ». Le mode démonstration (sans `SUPABASE_URL`) garde ses trois profils d'essai.
 
 Test : `test/test_one_role_per_phone.sql`. Ordre : `00_supabase_stub`, migrations 1 à 8, seed, puis le test. Le seed peut être rejoué (il ne réinsère pas un numéro déjà présent).
 

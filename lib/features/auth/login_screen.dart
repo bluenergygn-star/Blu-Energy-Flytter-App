@@ -194,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           const SizedBox(height: 14),
                           _Field(
                             label: tr('Code reçu par SMS', 'Code received by SMS'),
-                            child: _CodeBoxes(_code),
+                            child: _CodeBoxes(_code, length: app.api.codeLength),
                           ),
                         ],
                         const SizedBox(height: 20),
@@ -263,10 +263,11 @@ class _Brand extends StatelessWidget {
       ]);
 }
 
-/// Code SMS en quatre cases ; un champ transparent posé dessus reçoit la saisie.
+/// Code SMS en cases ; un champ transparent posé dessus reçoit la saisie.
 class _CodeBoxes extends StatelessWidget {
-  const _CodeBoxes(this.controller);
+  const _CodeBoxes(this.controller, {required this.length});
   final TextEditingController controller;
+  final int length;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -275,8 +276,8 @@ class _CodeBoxes extends StatelessWidget {
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,
             builder: (context, v, _) => Row(children: [
-              for (var i = 0; i < 4; i++) ...[
-                if (i > 0) const SizedBox(width: 10),
+              for (var i = 0; i < length; i++) ...[
+                if (i > 0) SizedBox(width: length > 4 ? 6 : 10),
                 Expanded(
                   child: AnimatedContainer(
                     duration: motion(context, 180),
@@ -306,7 +307,7 @@ class _CodeBoxes extends StatelessWidget {
               enableInteractiveSelection: false,
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(4),
+                LengthLimitingTextInputFormatter(length),
               ],
               style: const TextStyle(color: Colors.transparent),
               decoration: const InputDecoration(

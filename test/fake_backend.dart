@@ -1,0 +1,30 @@
+import 'package:blue_energy/data/backend.dart';
+
+/// Faux serveur : note les appels et répond avec les réponses données par fonction.
+class FakeBackend implements Backend {
+  FakeBackend([this.replies = const {}]);
+
+  final Map<String, dynamic> replies;
+  final List<(String, Map<String, dynamic>?)> calls = [];
+  final List<String> otpPhones = [];
+
+  @override
+  bool signedIn = true;
+
+  @override
+  Future<void> sendOtp(String phone) async => otpPhones.add(phone);
+
+  @override
+  Future<void> verifyOtp(String phone, String code) async => signedIn = true;
+
+  @override
+  Future<void> signOut() async => signedIn = false;
+
+  @override
+  Future<dynamic> rpc(String fn, [Map<String, dynamic>? params]) async {
+    calls.add((fn, params));
+    final reply = replies[fn];
+    if (reply is Exception) throw reply;
+    return reply;
+  }
+}

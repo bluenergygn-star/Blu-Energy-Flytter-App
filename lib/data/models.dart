@@ -324,7 +324,11 @@ class OrderType {
 }
 
 class GasOrder {
-  final String ref;
+  /// Référence affichée : provisoire tant que le serveur n'a pas donné la sienne.
+  String ref;
+
+  /// Identifiant d'envoi unique, pour retrouver la commande sur le serveur.
+  String? clientRef;
   final BottleFormat format;
   final String address;
   final String landmark;
@@ -348,6 +352,7 @@ class GasOrder {
 
   GasOrder({
     required this.ref,
+    this.clientRef,
     required this.format,
     required this.address,
     required this.landmark,
@@ -392,6 +397,7 @@ class GasOrder {
 
   Map<String, dynamic> toJson() => {
         'ref': ref,
+        'clientRef': clientRef,
         'format': format.name,
         'type': type.toJson(),
         'siteId': siteId,
@@ -410,6 +416,7 @@ class GasOrder {
 
   factory GasOrder.fromJson(Map<String, dynamic> j) => GasOrder(
         ref: j['ref'] as String,
+        clientRef: j['clientRef'] as String?,
         format: BottleFormat.values.byName(j['format'] as String),
         address: j['address'] as String,
         landmark: j['landmark'] as String,
@@ -1001,6 +1008,9 @@ class PendingAction {
   final Map<String, dynamic> payload;
   final DateTime createdAt;
   int attempts;
+
+  /// Référence donnée par le serveur à l'acceptation (non enregistrée).
+  String? serverRef;
 
   PendingAction({
     required this.id,

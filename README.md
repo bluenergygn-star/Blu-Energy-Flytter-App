@@ -40,22 +40,23 @@ Pour tester le hors ligne : **Profil → Simuler une coupure de réseau**, faire
 4. Elle entre dans une **file d'envoi** (`lib/state/app_state.dart`). Dès que le réseau revient (`connectivity_plus`, plus un essai toutes les 30 s), la file est envoyée dans l'ordre à l'API, avec une clé d'idempotence (l'identifiant de la vente) que le serveur utilise pour ignorer un doublon si un envoi est répété.
 5. Le dashboard reçoit la vente, met à jour le stock du site, la carte des dépôts et la fiche du vendeur. S'il refuse (bouteille bloquée…), la vente passe en « refusée » chez le vendeur.
 
-## Brancher le back-office
+## Brancher le back-office (Supabase)
 
 ```bash
-flutter run --dart-define=API_URL=https://api.blue-energy.gn
+flutter run --dart-define-from-file=env.json
 ```
 
-Points d'entrée attendus (voir `lib/data/api_client.dart`) :
+`env.json` contient `SUPABASE_URL` et `SUPABASE_KEY` (clé publiable). Sans ces valeurs, l'application tourne en démonstration. La connexion se fait par SMS (code à 6 chiffres) : le fournisseur Phone doit être activé dans Supabase, voir `supabase/README.md`.
 
-| Méthode | Chemin | Usage |
-|---|---|---|
-| POST | `/auth/otp` | envoi du code SMS |
-| POST | `/auth/verify` | retourne `{phone, name, role, token, siteId}` |
-| POST | `/vendor/sales` | vente scannée (en-tête `Idempotency-Key`) ; 409/422 = refus métier |
-| POST | `/vendor/restocks` | réception de réassort, demande, signalement de matériel |
-| POST | `/orders` | commande client |
-| POST | `/driver/deliveries` | livraison clôturée (poids, contrôle, vide repris) ou échec |
+Fonctions de la base appelées par l'application (`lib/data/api_client.dart`) :
+
+| Fonction | Usage |
+|---|---|
+| `app_sync` | ventes, réassorts, commandes, livraisons, horaires, remises |
+| `cancel_order`, `confirm_delivery` | annulation et confirmation par le client |
+| `my_workspace` | profil, courses du livreur, stock et réassort du vendeur |
+| `my_orders`, `vendor_orders`, `public_sites` | suivi des commandes et des points de vente |
+| `my_notifications`, `mark_notifications_read` | notifications |
 
 ## Structure
 

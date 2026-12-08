@@ -51,10 +51,36 @@ class LocalStore {
   String? get language => _prefs.getString('language');
   Future<void> writeLanguage(String code) => _prefs.setString('language', code);
 
-  // File d'envoi -------------------------------------------------------
-  List<PendingAction> readQueue() => _readList(_kQueue, PendingAction.fromJson);
-  Future<void> writeQueue(List<PendingAction> q) =>
-      _writeList(_kQueue, q.map((e) => e.toJson()).toList());
+  // File d'envoi : une par compte avec le vrai serveur ([owner]) --------------
+  List<PendingAction> readQueue([String? owner]) => _readList(_queueKey(owner), PendingAction.fromJson);
+  Future<void> writeQueue(List<PendingAction> q, [String? owner]) =>
+      _writeList(_queueKey(owner), q.map((e) => e.toJson()).toList());
+  String _queueKey(String? owner) => owner == null ? _kQueue : '${_kQueue}_$owner';
+
+  // Données gardées sur le téléphone : à qui appartiennent-elles ? -------------
+  String? get dataOwner => _prefs.getString('data_owner');
+  Future<void> writeDataOwner(String owner) => _prefs.setString('data_owner', owner);
+
+  /// Efface les données d'un compte (changement de numéro sur le même téléphone).
+  /// Les files d'envoi propres à chaque compte sont conservées.
+  Future<void> clearAccountData() async {
+    for (final k in [_kSales, _kStock, _kEquipment, _kOrders, _kSiteOrders, _kSiteHours, 'workspace', _kQueue]) {
+      await _prefs.remove(k);
+    }
+  }
+
+  // Dernière réponse de `my_workspace`, pour travailler hors ligne -------------
+  Map<String, dynamic>? readWorkspace() {
+    final s = _prefs.getString('workspace');
+    if (s == null) return null;
+    try {
+      return jsonDecode(s) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> writeWorkspace(Map<String, dynamic> w) => _prefs.setString('workspace', jsonEncode(w));
 
   // Vendeur ------------------------------------------------------------
   List<Sale> readSales() => _readList(_kSales, Sale.fromJson);

@@ -16,6 +16,8 @@ import 'package:blue_energy/features/vendor/sale_screens.dart';
 import 'package:blue_energy/features/vendor/vendor_shell.dart';
 import 'package:blue_energy/state/app_state.dart';
 
+import 'fake_backend.dart';
+
 /// Vendeur connecté, avec les commandes et ventes de démonstration.
 /// `init()` n'est pas appelé (minuteurs et plugin réseau inutiles ici).
 Future<AppState> vendor({bool seed = true}) async {
@@ -46,14 +48,14 @@ SiteOrder order(String ref, String phone, {OrderStatus status = OrderStatus.rece
     );
 
 class _ServerApi extends ApiClient {
-  _ServerApi(this.rows) : super(baseUrl: 'http://test.invalid');
+  _ServerApi(this.rows) : super(backend: FakeBackend());
   final List<SiteOrder> rows;
   @override
   Future<List<SiteOrder>?> fetchSiteOrders() async => rows;
 }
 
 class _BrokenApi extends ApiClient {
-  _BrokenApi() : super(baseUrl: 'http://test.invalid');
+  _BrokenApi() : super(backend: FakeBackend());
   @override
   Future<List<SiteOrder>?> fetchSiteOrders() async => throw ApiException('hors réseau');
 }

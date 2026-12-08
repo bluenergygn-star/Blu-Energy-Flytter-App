@@ -6,6 +6,8 @@ import 'package:blue_energy/data/models.dart';
 import 'package:blue_energy/features/client/order_screen.dart';
 import 'package:blue_energy/features/client/refills_screen.dart';
 import 'package:blue_energy/state/app_state.dart';
+
+import 'fake_backend.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,7 +38,7 @@ Future<AppState> client({ApiClient? api}) async {
 }
 
 class _ServerApi extends ApiClient {
-  _ServerApi(this.rows) : super(baseUrl: 'http://test.invalid');
+  _ServerApi(this.rows) : super(backend: FakeBackend());
   final List<Map<String, dynamic>> rows;
   @override
   Future<List<Map<String, dynamic>>?> fetchMyOrders() async => rows;

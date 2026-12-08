@@ -47,14 +47,20 @@ class ProfileScreen extends StatelessWidget {
                 vColor: app.online ? BE.green : BE.orange),
             KeyValue(tr('En attente d\'envoi', 'Waiting to be sent'), '${app.pendingCount}'),
             KeyValue(tr('Dernier envoi', 'Last sent'), app.lastSync == null ? '—' : hhmm(app.lastSync!)),
-            const Divider(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(tr('Simuler une coupure de réseau', 'Simulate a network outage')),
-              subtitle: Text(tr('Pour tester le mode hors ligne', 'To test offline mode')),
-              value: app.simulateOffline,
-              onChanged: app.setSimulateOffline,
-            ),
+            // Outil d'essai : jamais proposé avec le vrai serveur.
+            if (app.api.isDemo) ...[
+              const Divider(height: 8),
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Simuler une coupure de réseau', 'Simulate a network outage')),
+                  subtitle: Text(tr('Pour tester le mode hors ligne', 'To test offline mode')),
+                  value: app.simulateOffline,
+                  onChanged: app.setSimulateOffline,
+                ),
+              ),
+            ],
             if (app.online && app.pendingCount > 0)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),

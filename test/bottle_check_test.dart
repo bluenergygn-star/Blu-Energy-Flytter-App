@@ -8,6 +8,8 @@ import 'package:blue_energy/data/models.dart';
 import 'package:blue_energy/features/client/tracking_screen.dart';
 import 'package:blue_energy/state/app_state.dart';
 
+import 'fake_backend.dart';
+
 Future<AppState> client({ApiClient? api}) async {
   SharedPreferences.setMockInitialValues({});
   final s = AppState(await LocalStore.open(), api ?? ApiClient());
@@ -33,7 +35,7 @@ GasOrder order({OrderStatus status = OrderStatus.delivered, String? bottle = 'BL
     );
 
 class _ServerApi extends ApiClient {
-  _ServerApi(this.rows) : super(baseUrl: 'http://test.invalid');
+  _ServerApi(this.rows) : super(backend: FakeBackend());
   final List<Map<String, dynamic>> rows;
   @override
   Future<List<Map<String, dynamic>>?> fetchMyOrders() async => rows;
@@ -147,7 +149,9 @@ void main() {
       // une livraison terminée inconnue du téléphone rejoint l'historique des recharges
       expect(s.orders, hasLength(2));
       expect(s.orders.where((x) => x.ref == 'BLU-0001').single.status, OrderStatus.delivered);
-      expect(s.store.readOrders().where((x) => x.ref == 'BLU-0430').single.bottleCode, 'BLU-12K-004104');
+      // la référence du serveur remplace la provisoire du téléphone
+      expect(o.ref, 'BLU-7788');
+      expect(s.store.readOrders().where((x) => x.ref == 'BLU-7788').single.bottleCode, 'BLU-12K-004104');
     });
 
     test('une confirmation faite sur le téléphone ne revient pas en arrière', () async {

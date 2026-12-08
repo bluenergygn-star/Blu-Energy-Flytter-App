@@ -11,6 +11,7 @@ import '../data/local_store.dart';
 import '../data/mock_data.dart';
 import '../data/models.dart';
 import '../data/push_service.dart';
+import '../data/workspace.dart';
 
 /// État global de l'application : session, données des trois espaces,
 /// file d'envoi hors ligne et synchronisation automatique.
@@ -57,13 +58,22 @@ class AppState extends ChangeNotifier {
   List<GasOrder> orders = [];
 
   // Données livreur ---------------------------------------------------
-  List<Course> courses = MockData.courses();
+  // Avec le vrai serveur, rien ne part des données de démonstration.
+  late List<Course> courses = _initialCourses();
 
   // Données vendeur ---------------------------------------------------
-  SiteStock stock = MockData.vendorStock();
-  List<Equipment> equipment = MockData.vendorEquipment();
+  late SiteStock stock = _initialStock();
+  late List<Equipment> equipment = _initialEquipment();
   List<Sale> sales = [];
-  Restock? restock = MockData.vendorRestock();
+  late Restock? restock = api.isDemo ? MockData.vendorRestock() : null;
+
+  List<Course> _initialCourses() => api.isDemo ? MockData.courses() : <Course>[];
+  List<Equipment> _initialEquipment() => api.isDemo ? MockData.vendorEquipment() : <Equipment>[];
+  SiteStock _initialStock() => api.isDemo ? MockData.vendorStock() : stockFromWorkspace(const {});
+
+  /// File d'envoi propre au compte connecté (une seule en démonstration).
+  String? get _queueOwner => api.isDemo ? null : session?.phone;
+  Future<void> _saveQueue() => store.writeQueue(queue, _queueOwner);
 
   /// Commandes de clients rattachées au site du vendeur.
   List<SiteOrder> siteOrders = [];
@@ -73,16 +83,25 @@ class AppState extends ChangeNotifier {
   // ------------------------------------------------------------------
   Future<void> init() async {
     session = store.readSession();
+    if (!api.isDemo && session != null) {
+      if (session!.token == 'demo') {
+        // Passage de la démonstration au vrai serveur : les données d'essai sont effacées.
+        await store.clearAccountData();
+        session = null;
+      } else if (!api.signedIn) {
+        session = null; // connexion expirée : on redemande le code
+      }
+      if (session == null) await store.writeSession(null);
+    }
     // Un compte déjà connecté a forcément passé la présentation.
     onboardingDone = store.onboardingDone || session != null;
-    api.token = session?.token;
-    queue = store.readQueue();
+    queue = api.isDemo || session != null ? store.readQueue(_queueOwner) : [];
     orders = store.readOrders();
     sales = store.readSales();
-    stock = store.readStock() ?? MockData.vendorStock();
+    stock = store.readStock() ?? _initialStock();
     final eq = store.readEquipment();
     if (eq.isNotEmpty) equipment = eq;
-    if (session?.role == Role.vendor && sales.isEmpty) {
+    if (session?.role == Role.vendor && sales.isEmpty && api.isDemo) {
       sales = MockData.vendorSalesSeed(session!.siteId ?? 'taouyah', session!.phone);
     }
     siteOrders = store.readSiteOrders();
@@ -93,6 +112,8 @@ class AppState extends ChangeNotifier {
       orders = MockData.pastRefills();
     }
     applyStoredHours();
+    final cached = store.readWorkspace();
+    if (!api.isDemo && session != null && cached != null) _applyWorkspace(cached, fromCache: true);
 
     if (session != null) {
       notifications = store.readNotifications(session!.phone);
@@ -116,6 +137,7 @@ class AppState extends ChangeNotifier {
         refreshSiteOrders();
         refreshOrders();
         refreshSites();
+        refreshWorkspace();
       }
     });
     // Nouvel essai régulier : le réseau peut revenir sans changer d'interface.
@@ -125,6 +147,7 @@ class AppState extends ChangeNotifier {
       refreshSiteOrders();
       refreshOrders();
       refreshSites();
+      refreshWorkspace();
       _refreshOpenStatus();
     });
     notifyListeners();
@@ -133,6 +156,69 @@ class AppState extends ChangeNotifier {
     unawaited(pullNotifications());
     unawaited(refreshSiteOrders());
     unawaited(refreshOrders());
+    unawaited(refreshWorkspace());
+  }
+
+  // Données de travail du serveur ----------------------------------------
+  /// Courses du livreur ; stock, matériel et réassort du vendeur. Sans effet en démonstration.
+  Future<void> refreshWorkspace() async {
+    final role = session?.role;
+    if (api.isDemo || !online || (role != Role.driver && role != Role.vendor)) return;
+    final owner = _owner;
+    try {
+      final ws = await api.fetchWorkspace();
+      // Déconnexion ou autre compte pendant l'appel : la réponse n'est plus la bonne.
+      if (ws == null || owner != _owner) return;
+      _applyWorkspace(ws);
+      await store.writeWorkspace(ws);
+      if (role == Role.vendor) {
+        await store.writeStock(stock);
+        await store.writeEquipment(equipment);
+      }
+      notifyListeners();
+    } catch (_) {
+      // réseau instable : nouvel essai au prochain passage
+    }
+  }
+
+  void _applyWorkspace(Map<String, dynamic> ws, {bool fromCache = false}) {
+    if (session?.role == Role.driver) {
+      final previous = {for (final c in courses) c.ref: c};
+      final fresh = coursesFromWorkspace(ws);
+      // L'objet déjà affiché est gardé : ce que le livreur a commencé ou terminé sur ce
+      // téléphone reste, et il n'est remplacé que si le dashboard a changé la course.
+      Course keep(Course next) {
+        final old = previous[next.ref];
+        if (old == null) return next;
+        final started = old.weight != null || old.closedAt != null || (old.status == 'inProgress' && old.bottleCode != null);
+        return started || old.status == next.status ? old : next;
+      }
+
+      final merged = [
+        for (final c in fresh) keep(c),
+        for (final c in courses)
+          if (c.closedAt != null && !fresh.any((f) => f.ref == c.ref)) c,
+      ];
+      for (final c in merged) {
+        // Livraison encore en attente d'envoi : la course n'est plus à faire.
+        final waiting = queue.where((a) => a.type == 'delivery' && a.payload['ref'] == c.ref).firstOrNull;
+        if (waiting != null) c.status = waiting.payload.containsKey('failed') ? 'failed' : 'done';
+      }
+      courses = merged;
+    } else if (session?.role == Role.vendor) {
+      // Tant que des ventes attendent d'être envoyées, le stock du téléphone est le plus à jour.
+      // Le cache est plus ancien que le stock enregistré : seul le réassort en est repris.
+      if (!fromCache && !queue.any((a) => const {'sale', 'restock', 'handover'}.contains(a.type))) {
+        stock = stockFromWorkspace(ws);
+        equipment = equipmentFromWorkspace(ws);
+      }
+      final next = restockFromWorkspace(ws);
+      if (next != null && queue.any((a) => a.type == 'restock' && a.payload['ref'] == next.ref)) {
+        restock = null; // réception déjà faite, en attente d'envoi
+      } else if (next?.ref != restock?.ref) {
+        restock = next; // un réassort en cours de scan est conservé
+      }
+    }
   }
 
   void _onWentOffline() {
@@ -353,10 +439,16 @@ class AppState extends ChangeNotifier {
 
   Future<void> verifyOtp(String phone, String code) async {
     final s = await api.verifyOtp(phone, code);
+    if (!api.isDemo && store.dataOwner != s.phone) {
+      // Un autre compte sur ce téléphone : rien de l'ancien ne doit apparaître.
+      await store.clearAccountData();
+      _resetData();
+      await store.writeDataOwner(s.phone);
+    }
     session = s;
-    api.token = s.token;
     await store.writeSession(s);
-    if (s.role == Role.vendor && sales.isEmpty) {
+    if (!api.isDemo) queue = store.readQueue(s.phone);
+    if (s.role == Role.vendor && sales.isEmpty && api.isDemo) {
       sales = MockData.vendorSalesSeed(s.siteId ?? 'taouyah', s.phone);
       await store.writeSales(sales);
     }
@@ -375,14 +467,29 @@ class AppState extends ChangeNotifier {
     unawaited(pullNotifications());
     unawaited(refreshSiteOrders());
     unawaited(refreshOrders());
+    unawaited(refreshWorkspace());
+    unawaited(flush());
   }
 
   Future<void> logout() async {
     notifications = [];
     session = null;
-    api.token = null;
+    if (!api.isDemo) queue = []; // elle reste enregistrée au nom du compte
     await store.writeSession(null);
+    await api.signOut();
     notifyListeners();
+  }
+
+  void _resetData() {
+    queue = [];
+    orders = [];
+    sales = [];
+    siteOrders = [];
+    stock = _initialStock();
+    equipment = _initialEquipment();
+    restock = api.isDemo ? MockData.vendorRestock() : null;
+    courses = _initialCourses();
+    depots = List.of(MockData.depots);
   }
 
   /// Remet les données de démonstration à zéro.
@@ -393,15 +500,7 @@ class AppState extends ChangeNotifier {
     _demoEvent = 0;
     _siteDemo = 0;
     onboardingDone = false;
-    queue = [];
-    orders = [];
-    sales = [];
-    siteOrders = [];
-    stock = MockData.vendorStock();
-    equipment = MockData.vendorEquipment();
-    restock = MockData.vendorRestock();
-    courses = MockData.courses();
-    depots = List.of(MockData.depots);
+    _resetData();
     notifyListeners();
   }
 
@@ -421,14 +520,14 @@ class AppState extends ChangeNotifier {
     queue.add(PendingAction(
         id: id ?? newId(type), type: type, payload: payload, createdAt: DateTime.now()));
     if (!online) _hadOfflineWork = true;
-    await store.writeQueue(queue);
+    await _saveQueue();
     notifyListeners();
     if (online) unawaited(flush());
   }
 
   /// Envoie au back-office tout ce qui attend, dans l'ordre des scans.
   Future<void> flush() async {
-    if (syncing || !online || queue.isEmpty) return;
+    if (syncing || !online || queue.isEmpty || (!api.isDemo && session == null)) return;
     syncing = true;
     notifyListeners();
     var sent = 0;
@@ -440,13 +539,15 @@ class AppState extends ChangeNotifier {
           refusal = await api.push(action);
         } catch (_) {
           action.attempts++;
-          await store.writeQueue(queue);
+          await _saveQueue();
           break; // réseau instable : on réessaiera plus tard
         }
+        // Déconnexion pendant l'envoi : la file sera relue à la prochaine connexion.
+        if (queue.isEmpty || queue.first != action) break;
         queue.removeAt(0);
         sent++;
         _applySynced(action, refusal);
-        await store.writeQueue(queue);
+        await _saveQueue();
       }
       if (queue.isEmpty) {
         lastSync = DateTime.now();
@@ -488,6 +589,7 @@ class AppState extends ChangeNotifier {
         if (o.ref == a.payload['ref']) {
           o.sync = refusal == null ? SyncStatus.synced : SyncStatus.rejected;
           if (refusal == null) {
+            if (a.serverRef != null) _adoptServerRef(o, a.serverRef!);
             notify(NotifKind.orderConfirmed, tr('Commande confirmée', 'Order confirmed'),
                 tr('Votre commande ${o.ref} (${o.format.label}) est bien reçue. Un livreur va vous être affecté.', 'Your order ${o.ref} (${o.format.label}) has been received. A driver will be assigned to you.'),
                 ref: o.ref);
@@ -518,6 +620,16 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Le serveur numérote les commandes : sa référence remplace la provisoire,
+  /// y compris dans les envois qui attendent encore (annulation, confirmation).
+  void _adoptServerRef(GasOrder o, String ref) {
+    if (o.ref == ref) return;
+    for (final a in queue) {
+      if (a.payload['ref'] == o.ref) a.payload['ref'] = ref;
+    }
+    o.ref = ref;
+  }
+
   // ================= ESPACE CLIENT ===================================
   GasOrder? get activeOrder {
     for (final o in orders.reversed) {
@@ -540,8 +652,11 @@ class AppState extends ChangeNotifier {
     String? siteId,
   }) async {
     final ref = 'BLU-0${400 + orders.length + 12 + _rnd.nextInt(80)}';
+    // En démonstration la référence suffit ; sur le serveur l'identifiant doit être unique.
+    final clientRef = api.isDemo ? 'order-$ref' : newId('order');
     final o = GasOrder(
       ref: ref,
+      clientRef: clientRef,
       format: format,
       address: address,
       landmark: landmark,
@@ -559,7 +674,7 @@ class AppState extends ChangeNotifier {
           ref: ref);
     }
     await _enqueue('order', {...o.toJson(), ...type.serverJson(), 'site': o.siteId, 'phone': session?.phone},
-        id: 'order-$ref');
+        id: clientRef);
     return o;
   }
 
@@ -725,7 +840,11 @@ class AppState extends ChangeNotifier {
       var changed = false;
       for (final r in rows) {
         final key = r['client_ref'] as String? ?? '';
-        final matches = orders.where((o) => 'order-${o.ref}' == key || o.ref == r['ref']);
+        // Une référence provisoire ne désigne rien sur le serveur : tant que la commande
+        // n'est pas envoyée, seul son identifiant d'envoi compte.
+        final matches = orders.where((o) =>
+            (o.clientRef ?? 'order-${o.ref}') == key ||
+            (o.ref == r['ref'] && (api.isDemo || o.sync != SyncStatus.pending)));
         if (matches.isEmpty) {
           // Recharge faite d'un autre téléphone ou par WhatsApp : elle rejoint l'historique.
           // Seules les livraisons terminées sont reprises, jamais une commande en cours.
@@ -738,6 +857,10 @@ class AppState extends ChangeNotifier {
           continue;
         }
         final o = matches.first;
+        if (r['ref'] is String && o.ref != r['ref']) {
+          _adoptServerRef(o, r['ref'] as String);
+          changed = true;
+        }
         final next = orderStatusFromServer(r['status'] as String?);
         final bottle = r['bottle'] as String?;
         final weight = (r['weighed_kg'] as num?)?.toDouble();
@@ -775,7 +898,7 @@ class AppState extends ChangeNotifier {
     onOrderStatus(o, OrderStatus.cancelled);
     if (waiting >= 0) {
       queue.removeAt(waiting);
-      await store.writeQueue(queue);
+      await _saveQueue();
       notifyListeners();
       return;
     }
@@ -783,7 +906,7 @@ class AppState extends ChangeNotifier {
   }
 
   // ================= ESPACE LIVREUR ==================================
-  int get deliveredToday => 7 + courses.where((c) => c.status == 'done').length;
+  int get deliveredToday => (api.isDemo ? 7 : 0) + courses.where((c) => c.status == 'done').length;
   int get coursesTodo => courses.where((c) => c.status != 'done' && c.status != 'failed').length;
 
   void courseBottleScanned(Course c, String code) {

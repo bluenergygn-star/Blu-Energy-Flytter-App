@@ -1,32 +1,29 @@
 import '../core/i18n.dart';
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:http/http.dart' as http;
-
+import 'backend.dart';
 import 'models.dart';
 
-/// Accès à l'API unique du back-office (même base que le dashboard).
+/// Accès à la base unique (même base que le dashboard).
 ///
-/// Sans URL configurée, l'application tourne en mode démonstration :
+/// Sans serveur configuré, l'application tourne en mode démonstration :
 /// les réponses sont simulées localement.
 /// Pour brancher le vrai serveur :
-///   flutter run --dart-define=API_URL=https://api.blue-energy.gn
+///   flutter run --dart-define-from-file=env.json
 class ApiClient {
-  ApiClient({String? baseUrl})
-      : baseUrl = baseUrl ?? const String.fromEnvironment('API_URL');
+  ApiClient({this.backend});
 
-  final String baseUrl;
-  String? token;
+  final Backend? backend;
 
-  bool get isDemo => baseUrl.isEmpty;
+  bool get isDemo => backend == null;
 
-  Map<String, String> get _headers => {
-        'Content-Type': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      };
+  /// Longueur du code SMS : Supabase envoie 6 chiffres.
+  int get codeLength => isDemo ? 4 : 6;
 
-  Uri _u(String path) => Uri.parse('$baseUrl$path');
+  /// Une connexion enregistrée sur le téléphone est-elle encore valable ?
+  bool get signedIn => backend?.signedIn ?? true;
+
+  static String _international(String phone) => '+224${phone.replaceAll(' ', '')}';
 
   /// Envoie le code SMS de connexion.
   Future<void> requestOtp(String phone) async {
@@ -34,37 +31,66 @@ class ApiClient {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
     }
-    final r = await http
-        .post(_u('/auth/otp'), headers: _headers, body: jsonEncode({'phone': phone}))
-        .timeout(const Duration(seconds: 15));
-    if (r.statusCode >= 300) throw ApiException(tr('Envoi du code impossible', 'Could not send the code'));
+    try {
+      await backend!.sendOtp(_international(phone));
+    } catch (_) {
+      throw ApiException(tr('Envoi du code impossible', 'Could not send the code'));
+    }
   }
 
   /// Vérifie le code. C'est le serveur qui décide du rôle du compte.
   Future<UserSession> verifyOtp(String phone, String code) async {
     if (isDemo) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
-      if (code.length != 4) throw ApiException(tr('Code incorrect', 'Wrong code'));
+      if (code.length != codeLength) throw ApiException(tr('Code incorrect', 'Wrong code'));
       return _demoAccount(phone);
     }
-    final r = await http
-        .post(_u('/auth/verify'),
-            headers: _headers, body: jsonEncode({'phone': phone, 'code': code}))
-        .timeout(const Duration(seconds: 15));
-    if (r.statusCode >= 300) throw ApiException(tr('Code incorrect', 'Wrong code'));
-    final j = jsonDecode(r.body) as Map<String, dynamic>;
+    try {
+      await backend!.verifyOtp(_international(phone), code);
+    } catch (_) {
+      throw ApiException(tr('Code incorrect', 'Wrong code'));
+    }
+    try {
+      return await _session(phone);
+    } catch (e) {
+      // Compte refusé ou profil illisible : on ne garde pas de connexion à moitié ouverte.
+      await signOut();
+      if (e is ApiException) rethrow;
+      throw ApiException(tr('Serveur indisponible', 'Server unavailable'));
+    }
+  }
+
+  Future<UserSession> _session(String phone) async {
+    final ws = await fetchWorkspace();
+    final profile = ws?['profile'] as Map?;
     // Un numéro = une seule catégorie, décidée par le serveur. Le personnel du dashboard
     // (admin, dispatch…) n'a pas d'espace dans l'application.
-    final role = roleFromServer(j['role']);
+    final role = roleFromServer(profile?['role']);
     if (role == null) {
       throw ApiException(tr('Ce numéro n\'a pas d\'espace dans l\'application. '
           'Contactez blue energy.', 'This number has no space in the app. Contact blue energy.'));
     }
-    if (role == Role.vendor && (j['siteId'] ?? j['site_id']) == null) {
+    final siteCode = (ws?['site'] as Map?)?['code'] as String?;
+    if (role == Role.vendor && siteCode == null) {
       throw ApiException(tr('Ce compte vendeur n\'est rattaché à aucun point de vente. '
           'Contactez blue energy.', 'This seller account is not attached to any point of sale. Contact blue energy.'));
     }
-    return UserSession.fromJson({'phone': phone, ...j});
+    return UserSession(
+      phone: phone,
+      name: (profile?['full_name'] as String?) ?? role.label,
+      role: role,
+      // Le vrai jeton reste dans le coffre sécurisé géré par Supabase.
+      token: 'supabase',
+      siteId: siteCode,
+    );
+  }
+
+  Future<void> signOut() async {
+    try {
+      await backend?.signOut();
+    } catch (_) {
+      // hors réseau : la session locale est tout de même effacée
+    }
   }
 
   /// Comptes de démonstration :
@@ -97,89 +123,83 @@ class ApiClient {
       await Future<void>.delayed(const Duration(milliseconds: 350));
       return null;
     }
-    final path = switch (action.type) {
-      'sale' => '/vendor/sales',
-      'order' => '/orders',
-      'cancel' => '/orders/cancel',
-      'confirm' => '/orders/confirm',
-      'restock' => '/vendor/restocks',
-      'hours' => '/vendor/hours',
-      'handover' => '/vendor/handover',
-      'delivery' => '/driver/deliveries',
-      _ => '/sync',
-    };
-    final r = await http
-        .post(_u(path),
-            headers: {..._headers, 'Idempotency-Key': action.id},
-            body: jsonEncode(action.payload))
-        .timeout(const Duration(seconds: 20));
-    if (r.statusCode == 409 || r.statusCode == 422) {
-      // Refus métier (bouteille bloquée, déjà vendue…) : ne pas retenter.
-      try {
-        final j = jsonDecode(r.body) as Map<String, dynamic>;
-        return (j['message'] as String?) ?? tr('Refusée par le dashboard', 'Rejected by the dashboard');
-      } catch (_) {
-        return tr('Refusée par le dashboard', 'Rejected by the dashboard');
-      }
+    final server = backend!;
+    if (!server.signedIn) throw ApiException(tr('Reconnectez-vous', 'Sign in again'));
+    final p = action.payload;
+    final dynamic result;
+    try {
+      result = await switch (action.type) {
+        'cancel' => server.rpc('cancel_order', {'p_ref': p['ref']}),
+        'confirm' => server.rpc('confirm_delivery', {'p_ref': p['ref'], 'p_bottle': p['bottle']}),
+        _ => server.rpc('app_sync', {'p_type': action.type, 'p_id': action.id, 'p': _utcDates(p)}),
+      };
+    } on BackendRefusal catch (e) {
+      return e.message;
     }
-    if (r.statusCode >= 300) throw ApiException(tr('Serveur indisponible', 'Server unavailable'));
+    if (result is Map && result['ok'] == false) {
+      return (result['message'] as String?) ?? tr('Refusée par le dashboard', 'Rejected by the dashboard');
+    }
+    if (result is Map) action.serverRef = result['ref'] as String?;
     return null;
+  }
+
+  /// Les heures sont enregistrées en heure locale sans fuseau : le serveur les lirait en UTC.
+  static Map<String, dynamic> _utcDates(Map<String, dynamic> p) => {
+        ...p,
+        for (final k in const ['at', 'createdAt', 'scannedAt'])
+          if (p[k] is String) k: DateTime.parse(p[k] as String).toUtc().toIso8601String(),
+      };
+
+  static List<Map<String, dynamic>> _rows(dynamic data) =>
+      (data as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+  /// Données de travail selon le rôle (RPC `my_workspace`). Null en démonstration.
+  Future<Map<String, dynamic>?> fetchWorkspace() async {
+    if (isDemo) return null;
+    final data = await backend!.rpc('my_workspace');
+    return data is Map ? Map<String, dynamic>.from(data) : null;
   }
 
   /// Points de vente avec leurs horaires et leur statut (RPC `public_sites`, sans connexion).
   /// En démonstration : null.
   Future<List<Map<String, dynamic>>?> fetchSites() async {
     if (isDemo) return null;
-    final r = await http.get(_u('/sites'), headers: _headers).timeout(const Duration(seconds: 15));
-    if (r.statusCode >= 300) return null;
-    final j = jsonDecode(r.body);
-    return j is List ? j.whereType<Map<String, dynamic>>().toList() : null;
+    return _rows(await backend!.rpc('public_sites'));
   }
 
   /// Notifications créées par le back-office pour ce compte (RPC `my_notifications`),
   /// plus récentes que [since]. En démonstration, il n'y a pas de serveur : liste vide.
   Future<List<AppNotification>> fetchNotifications({String? since}) async {
-    if (isDemo || token == null) return [];
-    final r = await http
-        .get(_u('/notifications${since == null ? '' : '?since=${Uri.encodeQueryComponent(since)}'}'),
-            headers: _headers)
-        .timeout(const Duration(seconds: 15));
-    if (r.statusCode >= 300) throw ApiException(tr('Notifications indisponibles', 'Notifications unavailable'));
-    return (jsonDecode(r.body) as List<dynamic>)
-        .map((e) => AppNotification.fromServer(Map<String, dynamic>.from(e as Map)))
+    if (isDemo) return [];
+    return _rows(await backend!.rpc('my_notifications', {'p_since': since}))
+        .map(AppNotification.fromServer)
         .toList();
   }
 
   /// État des commandes du client connecté (RPC `my_orders`) : statut, bouteille préparée, poids.
   /// Retourne null en démonstration.
   Future<List<Map<String, dynamic>>?> fetchMyOrders() async {
-    if (isDemo || token == null) return null;
-    final r = await http.get(_u('/orders'), headers: _headers).timeout(const Duration(seconds: 15));
-    if (r.statusCode >= 300) throw ApiException(tr('Commandes indisponibles', 'Orders unavailable'));
-    return (jsonDecode(r.body) as List<dynamic>)
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    if (isDemo) return null;
+    return _rows(await backend!.rpc('my_orders'));
   }
 
   /// Commandes des clients rattachées au site du vendeur (RPC `vendor_orders`).
   /// Retourne null en démonstration : la liste locale reste la référence.
   Future<List<SiteOrder>?> fetchSiteOrders() async {
-    if (isDemo || token == null) return null;
-    final r = await http.get(_u('/vendor/orders'), headers: _headers).timeout(const Duration(seconds: 15));
-    if (r.statusCode >= 300) throw ApiException(tr('Commandes indisponibles', 'Orders unavailable'));
-    return (jsonDecode(r.body) as List<dynamic>)
-        .map((e) => SiteOrder.fromServer(Map<String, dynamic>.from(e as Map)))
-        .toList();
+    if (isDemo) return null;
+    return _rows(await backend!.rpc('vendor_orders')).map(SiteOrder.fromServer).toList();
   }
 
   /// Marque des notifications du serveur comme lues (`srv-<id>`).
   Future<void> markNotificationsRead(List<String> ids) async {
-    if (isDemo || token == null || ids.isEmpty) return;
-    final numeric = ids.where((i) => i.startsWith('srv-')).map((i) => i.substring(4)).toList();
+    if (isDemo) return;
+    final numeric = ids
+        .where((i) => i.startsWith('srv-'))
+        .map((i) => int.tryParse(i.substring(4)))
+        .whereType<int>()
+        .toList();
     if (numeric.isEmpty) return;
-    await http
-        .post(_u('/notifications/read'), headers: _headers, body: jsonEncode({'ids': numeric}))
-        .timeout(const Duration(seconds: 15));
+    await backend!.rpc('mark_notifications_read', {'p_ids': numeric});
   }
 }
 

@@ -9,6 +9,8 @@ import 'package:blue_energy/data/local_store.dart';
 import 'package:blue_energy/data/models.dart';
 import 'package:blue_energy/state/app_state.dart';
 
+import 'fake_backend.dart';
+
 /// État de l'application avec un compte connecté. `init()` n'est pas appelé :
 /// il démarre des minuteurs et le plugin réseau, inutiles ici.
 Future<AppState> boot(Role role, {ApiClient? api, Map<String, Object> prefs = const {}}) async {
@@ -43,7 +45,7 @@ class _RefusingApi extends ApiClient {
 }
 
 class _ServerApi extends ApiClient {
-  _ServerApi(this.rows) : super(baseUrl: 'http://test.invalid');
+  _ServerApi(this.rows) : super(backend: FakeBackend());
   final List<Map<String, dynamic>> rows;
   int calls = 0;
   String? lastSince;
