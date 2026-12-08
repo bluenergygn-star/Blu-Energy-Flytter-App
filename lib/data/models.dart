@@ -1004,7 +1004,7 @@ class AppNotification {
 /// Action en attente d'envoi au back-office (file hors ligne).
 class PendingAction {
   final String id;
-  final String type; // 'sale' | 'order' | 'cancel' | 'confirm' | 'restock' | 'delivery'
+  final String type; // 'sale' | 'order' | 'cancel' | 'confirm' | 'restock' | 'delivery' | 'complaint'
   final Map<String, dynamic> payload;
   final DateTime createdAt;
   int attempts;

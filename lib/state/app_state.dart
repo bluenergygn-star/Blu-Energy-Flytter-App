@@ -516,9 +516,15 @@ class AppState extends ChangeNotifier {
   }
 
   // File d'envoi ------------------------------------------------------
-  Future<void> _enqueue(String type, Map<String, dynamic> payload, {String? id}) async {
-    queue.add(PendingAction(
-        id: id ?? newId(type), type: type, payload: payload, createdAt: DateTime.now()));
+  Future<void> _enqueue(String type, Map<String, dynamic> payload, {String? id, bool urgent = false}) async {
+    final action = PendingAction(
+        id: id ?? newId(type), type: type, payload: payload, createdAt: DateTime.now());
+    // Une urgence passe devant tout, sauf devant l'envoi déjà en cours.
+    if (urgent) {
+      queue.insert(syncing && queue.isNotEmpty ? 1 : 0, action);
+    } else {
+      queue.add(action);
+    }
     if (!online) _hadOfflineWork = true;
     await _saveQueue();
     notifyListeners();
@@ -614,6 +620,14 @@ class AppState extends ChangeNotifier {
       }
       notify(NotifKind.info, tr('Bouteille à vérifier', 'Bottle to check'), '${a.payload['ref']} : $refusal',
           ref: a.payload['ref'] as String?);
+    } else if (a.type == 'complaint') {
+      if (refusal == null) {
+        notify(NotifKind.info, tr('Signalement reçu', 'Report received'),
+            tr('Votre signalement est arrivé chez blue energy.', 'Your report has reached blue energy.'));
+      } else {
+        notify(NotifKind.info, tr('Signalement non envoyé', 'Report not sent'),
+            tr('$refusal. Appelez-nous.', '$refusal. Please call us.'));
+      }
     } else if (a.type == 'delivery' && refusal != null) {
       notify(NotifKind.courseFailed, tr('Livraison refusée par le dashboard', 'Delivery rejected by the dashboard'),
           '${a.payload['ref']} : $refusal', ref: a.payload['ref'] as String?);
@@ -816,6 +830,12 @@ class AppState extends ChangeNotifier {
     await _enqueue('confirm', {'ref': o.ref, 'bottle': o.scannedBottle, 'expected': o.bottleCode},
         id: 'confirm-${o.ref}');
   }
+
+  /// Signalement d'un client (poids, fuite…). Gardé sur le téléphone tant que le réseau manque.
+  /// [type] est la valeur du serveur ; une fuite ('fuite') est une urgence.
+  Future<void> reportProblem({required String type, required String description, GasOrder? order}) =>
+      _enqueue('complaint', {'type': type, 'description': description, 'ref': order?.ref},
+          urgent: type == 'fuite');
 
   /// Le client a scanné une autre bouteille que celle de sa commande : signalement au dashboard.
   /// La commande reste « livrée » tant que le dispatch n'a pas tranché.

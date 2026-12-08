@@ -7,6 +7,10 @@ class FakeBackend implements Backend {
   final Map<String, dynamic> replies;
   final List<(String, Map<String, dynamic>?)> calls = [];
   final List<String> otpPhones = [];
+  final List<(String, Map<String, dynamic>)> inserts = [];
+
+  /// Lignes rendues par [find], par table.
+  final Map<String, List<Map<String, dynamic>>> rows = {};
 
   @override
   bool signedIn = true;
@@ -26,5 +30,17 @@ class FakeBackend implements Backend {
     final reply = replies[fn];
     if (reply is Exception) throw reply;
     return reply;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> find(String table, String columns,
+          {required String column, required String like}) async =>
+      rows[table] ?? [];
+
+  @override
+  Future<void> insert(String table, Map<String, dynamic> row) async {
+    final reply = replies['insert'];
+    if (reply is Exception) throw reply;
+    inserts.add((table, row));
   }
 }

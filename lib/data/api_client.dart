@@ -130,6 +130,7 @@ class ApiClient {
     try {
       result = await switch (action.type) {
         'cancel' => server.rpc('cancel_order', {'p_ref': p['ref']}),
+        'complaint' => _sendComplaint(server, action),
         'confirm' => server.rpc('confirm_delivery', {'p_ref': p['ref'], 'p_bottle': p['bottle']}),
         _ => server.rpc('app_sync', {'p_type': action.type, 'p_id': action.id, 'p': _utcDates(p)}),
       };
@@ -140,6 +141,28 @@ class ApiClient {
       return (result['message'] as String?) ?? tr('Refusée par le dashboard', 'Rejected by the dashboard');
     }
     if (result is Map) action.serverRef = result['ref'] as String?;
+    return null;
+  }
+
+  /// Signalement d'un client : ajouté à la table `complaints` (droit d'écriture du client).
+  /// L'identifiant en tête de description évite un doublon si l'envoi est répété.
+  static Future<Map<String, dynamic>?> _sendComplaint(Backend server, PendingAction a) async {
+    final customer = await server.rpc('current_customer_id');
+    if (customer == null) {
+      return {'ok': false, 'message': tr('Compte client introuvable', 'Customer account not found')};
+    }
+    final tag = '[${a.id}]';
+    final already = await server.find('complaints', 'id', column: 'description', like: '$tag%');
+    if (already.isNotEmpty) return null;
+    final ref = a.payload['ref'] as String?;
+    final order = ref == null ? const <Map<String, dynamic>>[] : await server.find('orders', 'id', column: 'ref', like: ref);
+    await server.insert('complaints', {
+      'customer_id': customer,
+      'type': a.payload['type'],
+      'description': '$tag ${a.payload['description']}${ref == null ? '' : ' (commande $ref)'}',
+      if (order.isNotEmpty) 'order_id': order.first['id'],
+      'created_at': a.createdAt.toUtc().toIso8601String(),
+    });
     return null;
   }
 

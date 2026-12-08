@@ -15,6 +15,13 @@ abstract class Backend {
   /// Appelle une fonction de la base. Lève [BackendRefusal] pour un refus définitif,
   /// toute autre exception signifie « réessayer plus tard ».
   Future<dynamic> rpc(String fn, [Map<String, dynamic>? params]);
+
+  /// Lignes de [table] dont [column] correspond au motif [like] (droits RLS appliqués).
+  Future<List<Map<String, dynamic>>> find(String table, String columns,
+      {required String column, required String like});
+
+  /// Ajoute une ligne. Mêmes exceptions que [rpc].
+  Future<void> insert(String table, Map<String, dynamic> row);
 }
 
 /// Refus définitif du serveur (droits, donnée invalide) : inutile de renvoyer.
@@ -59,9 +66,21 @@ class SupabaseBackend implements Backend {
   Future<void> signOut() => _client.auth.signOut();
 
   @override
-  Future<dynamic> rpc(String fn, [Map<String, dynamic>? params]) async {
+  Future<dynamic> rpc(String fn, [Map<String, dynamic>? params]) =>
+      _guard(() async => await _client.rpc(fn, params: params));
+
+  @override
+  Future<List<Map<String, dynamic>>> find(String table, String columns,
+          {required String column, required String like}) =>
+      _guard(() async => await _client.from(table).select(columns).like(column, like));
+
+  @override
+  Future<void> insert(String table, Map<String, dynamic> row) =>
+      _guard(() async => await _client.from(table).insert(row));
+
+  Future<T> _guard<T>(Future<T> Function() call) async {
     try {
-      return await _client.rpc(fn, params: params).timeout(const Duration(seconds: 20));
+      return await call().timeout(const Duration(seconds: 20));
     } on PostgrestException catch (e) {
       final code = e.code ?? '';
       // 22 : donnée invalide, 23 : contrainte, P0001 : règle métier, 42501 : droits.
