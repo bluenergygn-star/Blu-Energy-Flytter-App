@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'common/notification_overlay.dart';
@@ -57,9 +58,18 @@ class _BlueEnergyAppState extends State<BlueEnergyApp> {
       supportedLocales: const [Locale('fr'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       navigatorKey: _navigatorKey,
-      builder: (context, child) => NotificationOverlay(
-        navigatorKey: _navigatorKey,
-        child: child ?? const SizedBox.shrink(),
+      // Par défaut : icônes sombres (fond clair). Les écrans à fond bleu en haut
+      // posent leur propre style clair.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+        ),
+        child: NotificationOverlay(
+          navigatorKey: _navigatorKey,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       home: const RootGate(),
     );

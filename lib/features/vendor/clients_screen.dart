@@ -118,8 +118,9 @@ class _ClientTile extends StatelessWidget {
                 style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500)),
             Text('+224 ${c.phone}', style: const TextStyle(color: BE.muted, fontSize: 12.5)),
             Text(
-              tr('${c.purchases} achat${c.purchases > 1 ? 's' : ''} · ${gnf(c.spent)} GNF'
-              '${last == null ? '' : ' · ${whenLabel(last)}'}', '${c.purchases} purchase${c.purchases > 1 ? 's' : ''} · ${gnf(c.spent)} GNF${last == null ? '' : ' · ${whenLabel(last)}'}'),
+              c.purchases == 0
+                  ? tr('Aucun achat${last == null ? '' : ' · ${whenLabel(last)}'}', 'No purchase yet${last == null ? '' : ' · ${whenLabel(last)}'}')
+                  : tr('${c.purchases} achat${c.purchases > 1 ? 's' : ''} · ${gnf(c.spent)} GNF${last == null ? '' : ' · ${whenLabel(last)}'}', '${c.purchases} purchase${c.purchases > 1 ? 's' : ''} · ${gnf(c.spent)} GNF${last == null ? '' : ' · ${whenLabel(last)}'}'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: BE.faint, fontSize: 12),

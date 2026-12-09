@@ -35,8 +35,8 @@ List<_Slide> get _slides => [
     text: tr('Choisissez votre bouteille, indiquez votre adresse et suivez '
         'votre livreur en temps réel jusqu\'à votre porte.', 'Choose your bottle, give your address and follow your driver in real time to your door.'),
     chips: [
-      _FloatingChip(Icons.schedule, tr('Livraison en 30 min', 'Delivery in 30 min'), ChipTone.lightBlue, const Alignment(-.95, -.7)),
-      _FloatingChip(Icons.place_outlined, tr('Relais près de vous', 'Relay near you'), ChipTone.green, const Alignment(.95, .72)),
+      _FloatingChip(Icons.schedule, tr('Livraison en 30 min', 'Delivery in 30 min'), ChipTone.lightBlue, const Alignment(-.82, -.7)),
+      _FloatingChip(Icons.place_outlined, tr('Relais près de vous', 'Relay near you'), ChipTone.green, const Alignment(.82, .72)),
     ],
   ),
   _Slide(
@@ -45,8 +45,8 @@ List<_Slide> get _slides => [
     text: tr('Chaque bouteille a son QR de collerette. Le poids est vérifié '
         'devant vous : vous payez le gaz réellement livré.', 'Each bottle has its own collar QR code. The weight is checked in front of you: you pay for the gas actually delivered.'),
     chips: [
-      _FloatingChip(Icons.qr_code_scanner, tr('QR scanné', 'QR scanned'), ChipTone.lightBlue, const Alignment(.95, -.72)),
-      _FloatingChip(Icons.verified_outlined, tr('Poids vérifié', 'Weight checked'), ChipTone.green, const Alignment(-.95, .7)),
+      _FloatingChip(Icons.qr_code_scanner, tr('QR scanné', 'QR scanned'), ChipTone.lightBlue, const Alignment(.82, -.72)),
+      _FloatingChip(Icons.verified_outlined, tr('Poids vérifié', 'Weight checked'), ChipTone.green, const Alignment(-.82, .7)),
     ],
   ),
   _Slide(
@@ -55,8 +55,8 @@ List<_Slide> get _slides => [
     text: tr('Client, livreur ou vendeur : votre numéro ouvre le bon espace. '
         'Sans connexion, vos actions sont gardées puis envoyées automatiquement.', 'Customer, driver or seller: your number opens the right space. Without a connection, your actions are saved and sent automatically.'),
     chips: [
-      _FloatingChip(Icons.cloud_off_outlined, tr('Hors ligne', 'Offline'), ChipTone.orange, const Alignment(-.95, -.7)),
-      _FloatingChip(Icons.cloud_done_outlined, tr('Synchronisé', 'Synced'), ChipTone.green, const Alignment(.95, .72)),
+      _FloatingChip(Icons.cloud_off_outlined, tr('Hors ligne', 'Offline'), ChipTone.orange, const Alignment(-.82, -.7)),
+      _FloatingChip(Icons.cloud_done_outlined, tr('Synchronisé', 'Synced'), ChipTone.green, const Alignment(.82, .72)),
     ],
   ),
 ];
@@ -168,12 +168,17 @@ class _SlideView extends StatelessWidget {
                 child: BlueLogo(size: 30, light: true),
               ),
               Positioned(
-                top: 6,
-                right: 8,
+                top: 12,
+                right: 20,
                 child: TextButton(
                   onPressed: onSkip,
-                  style: TextButton.styleFrom(foregroundColor: Colors.white70),
-                  child: Text(tr('Passer', 'Skip'), style: const TextStyle(fontSize: 14)),
+                  style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.white.withAlpha(30),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  child: Text(tr('Passer', 'Skip'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
                 ),
               ),
               Positioned.fill(
@@ -185,8 +190,8 @@ class _SlideView extends StatelessWidget {
         ),
       ),
       // Texte
-      SizedBox(
-        width: double.infinity,
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 196, minWidth: double.infinity),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(28, 26, 28, 12),
           child: Column(

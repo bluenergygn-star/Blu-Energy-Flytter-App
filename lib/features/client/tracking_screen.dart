@@ -2,6 +2,7 @@ import '../../core/design.dart';
 import '../../core/animations.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../common/order_type_chip.dart';
 import '../../common/chat_screen.dart';
@@ -12,6 +13,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/mock_data.dart';
+import '../../data/api_client.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import 'order_screen.dart';
@@ -139,6 +141,27 @@ class _Tracking extends StatelessWidget {
     }
   }
 
+  Future<void> _pay(BuildContext context) async {
+    final app = AppScope.read(context);
+    try {
+      final url = await app.startOnlinePayment(order);
+      if (!context.mounted) return;
+      if (url == null) {
+        toast(context, tr('Paiement simulé (démonstration)', 'Payment simulated (demo)'));
+        return;
+      }
+      final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (!context.mounted) return;
+      if (!ok) {
+        toast(context, tr('Impossible d’ouvrir la page de paiement', 'Could not open the payment page'), error: true);
+      } else {
+        toast(context, tr('Après le paiement, revenez ici : la confirmation arrive en quelques secondes.', 'After paying, come back here: confirmation arrives within seconds.'));
+      }
+    } on ApiException catch (e) {
+      if (context.mounted) toast(context, e.message, error: true);
+    }
+  }
+
   Future<void> _cancel(BuildContext context) async {
     final app = AppScope.read(context);
     final yes = await showDialog<bool>(
@@ -260,6 +283,30 @@ class _Tracking extends StatelessWidget {
           ]),
         ]),
       ),
+      const SizedBox(height: 10),
+      if (o.canPayOnline)
+        BeCard(
+          child: Row(children: [
+            const Icon(Icons.account_balance_wallet_outlined, color: BE.blue),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('Payer maintenant', 'Pay now'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text('${gnf(o.total)} GNF · ${o.payment.label}', style: const TextStyle(color: BE.muted, fontSize: 12.5)),
+              ]),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () => _pay(context),
+              child: Text(tr('Payer', 'Pay')),
+            ),
+          ]),
+        )
+      else if (o.paid)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Align(alignment: Alignment.centerLeft, child: StatusChip(tr('Payée', 'Paid'), tone: ChipTone.green, icon: Icons.check_circle_outline)),
+        ),
       const SizedBox(height: 10),
       if (o.driverName != null && !purchase)
         BeCard(

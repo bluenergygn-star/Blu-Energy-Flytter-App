@@ -165,3 +165,23 @@ Chaque commande a un **type**, visible du client, du vendeur et du livreur : `or
 - Notifications : le texte porte le type (« Commande prête à retirer », « Matériel livré », « Nouvelle commande · Achat de matériel »…). Celles des livraisons de gaz sont inchangées.
 
 Test : `test/test_order_types.sql` (42 contrôles). Ordre : `00_supabase_stub`, migrations 1 à 9, seed, puis le test.
+
+## Paiement en ligne (Chap Chap Pay)
+
+Le client paie sa commande Orange Money / MTN MoMo sur la page de paiement Chap Chap Pay. L'application ne contient aucune clé : tout passe par deux fonctions Edge.
+
+1. **Base** : jouer `migrations/20261209000001_online_payment.sql` (ou rejouer `installation_complete.sql`). Test : `test/test_online_payment.sql` (ordre : `00_supabase_stub`, migrations 1 à 10, seed, puis le test).
+2. **Clés** (Supabase → Edge Functions → Secrets, ou `supabase secrets set …`) :
+   - `CCP_API_KEY` : clé API Chap Chap Pay (test d'abord, puis réelle) ;
+   - `CCP_ENCRYPTION_KEY` : clé d'encryptage (signature des callbacks) ;
+   - facultatifs : `CCP_BASE_URL` (défaut `https://chapchappay.com/api`), `CCP_FEE_HANDLING` (`deduct` par défaut : frais payés par blue energy ; `add` : frais payés par le client), `PAY_RETURN_URL`.
+3. **Déployer** :
+   ```bash
+   supabase functions deploy create_payment
+   supabase functions deploy ccp_webhook --no-verify-jwt
+   ```
+4. Le callback de Chap Chap Pay arrive sur `https://<projet>.supabase.co/functions/v1/ccp_webhook` (envoyé à chaque création, aucun réglage à faire dans leur portail si `callback_url` est laissé par défaut vide).
+
+À vérifier au premier essai en test (le fichier swagger reçu ne le précise pas) : l'en-tête qui porte la clé API sur les requêtes (`CCP-Api-Key` est utilisé) et l'algorithme de la signature (SHA-256 en hexadécimal ou base64 est accepté). Si la signature est refusée en test, `CCP_HMAC=off` la désactive le temps de comprendre : le webhook redemande de toute façon le statut à Chap Chap Pay avant de marquer la commande payée.
+
+Flux : commande envoyée → bouton « Payer » dans le suivi → `create_payment` → page Chap Chap Pay → callback `ccp_webhook` → `payment_apply` (commande payée, une seule ligne de caisse, notification) → l'application la voit payée au prochain rafraîchissement (30 s).

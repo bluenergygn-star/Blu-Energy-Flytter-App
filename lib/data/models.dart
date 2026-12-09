@@ -350,6 +350,17 @@ class GasOrder {
   /// Bouteille scannée par le client à la réception (null tant qu'il n'a pas scanné).
   String? scannedBottle;
 
+  /// Payée en ligne (Chap Chap Pay) ou encaissée à la remise.
+  bool paid;
+
+  /// Paiement en ligne possible : Orange Money ou MTN MoMo, pas encore payée, commande encore valable.
+  bool get canPayOnline =>
+      !paid &&
+      (payment == PaymentMethod.orangeMoney || payment == PaymentMethod.momo) &&
+      status != OrderStatus.cancelled &&
+      status != OrderStatus.failed &&
+      status != OrderStatus.closed;
+
   GasOrder({
     required this.ref,
     this.clientRef,
@@ -365,6 +376,7 @@ class GasOrder {
     this.bottleCode,
     this.weighed,
     this.scannedBottle,
+    this.paid = false,
     this.type = const OrderType(),
     this.siteId,
   });
@@ -393,6 +405,7 @@ class GasOrder {
         weighed: (r['weighed_kg'] as num?)?.toDouble(),
         type: OrderType.fromServer(r),
         siteId: r['site'] as String?,
+        paid: r['paid'] == true,
       );
 
   Map<String, dynamic> toJson() => {
@@ -412,6 +425,7 @@ class GasOrder {
         'bottleCode': bottleCode,
         'weighed': weighed,
         'scannedBottle': scannedBottle,
+        'paid': paid,
       };
 
   factory GasOrder.fromJson(Map<String, dynamic> j) => GasOrder(
@@ -429,6 +443,7 @@ class GasOrder {
         bottleCode: j['bottleCode'] as String?,
         weighed: (j['weighed'] as num?)?.toDouble(),
         scannedBottle: j['scannedBottle'] as String?,
+        paid: j['paid'] == true,
         type: OrderType.fromJson(j['type']),
         siteId: j['siteId'] as String?,
       );

@@ -850,6 +850,26 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Prépare le paiement en ligne d'une commande : renvoie l'adresse de la page Chap Chap Pay
+  /// à ouvrir, ou null en démonstration (le paiement est alors simulé).
+  /// Lève [ApiException] avec un message lisible si la commande n'est pas payable maintenant.
+  Future<String?> startOnlinePayment(GasOrder o) async {
+    if (api.isDemo) {
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      o.paid = true;
+      await store.writeOrders(orders);
+      notifyListeners();
+      return null;
+    }
+    if (!online) throw ApiException(tr('Pas de réseau : réessayez à la reconnexion', 'No network: try again when you are back online'));
+    // La commande doit d'abord être arrivée sur le serveur.
+    if (o.sync == SyncStatus.pending) await flush();
+    if (o.sync == SyncStatus.pending || o.clientRef == null) {
+      throw ApiException(tr('Votre commande n’est pas encore envoyée. Réessayez dans un instant.', 'Your order has not been sent yet. Try again in a moment.'));
+    }
+    return api.createPayment(o.clientRef!);
+  }
+
   /// Recharge l'état de mes commandes depuis le dashboard (statut, bouteille préparée, poids, livreur).
   /// Sans effet en démonstration ; les notifications, elles, viennent de [pullNotifications].
   Future<void> refreshOrders() async {
@@ -893,6 +913,10 @@ class AppState extends ChangeNotifier {
           if (bottle != null) o.bottleCode = bottle;
           if (weight != null) o.weighed = weight;
           if (driver != null) o.driverName = driver;
+          changed = true;
+        }
+        if (r['paid'] == true && !o.paid) {
+          o.paid = true;
           changed = true;
         }
         if (o.sync == SyncStatus.pending) {

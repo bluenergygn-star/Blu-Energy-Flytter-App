@@ -22,6 +22,9 @@ abstract class Backend {
 
   /// Ajoute une ligne. Mêmes exceptions que [rpc].
   Future<void> insert(String table, Map<String, dynamic> row);
+
+  /// Appelle une fonction Edge (ex. `create_payment`). Lève [BackendRefusal] si le serveur refuse.
+  Future<Map<String, dynamic>> invoke(String fn, Map<String, dynamic> body);
 }
 
 /// Refus définitif du serveur (droits, donnée invalide) : inutile de renvoyer.
@@ -77,6 +80,20 @@ class SupabaseBackend implements Backend {
   @override
   Future<void> insert(String table, Map<String, dynamic> row) =>
       _guard(() async => await _client.from(table).insert(row));
+
+  @override
+  Future<Map<String, dynamic>> invoke(String fn, Map<String, dynamic> body) async {
+    try {
+      final res = await _client.functions.invoke(fn, body: body).timeout(const Duration(seconds: 30));
+      return Map<String, dynamic>.from(res.data as Map);
+    } on FunctionException catch (e) {
+      final d = e.details;
+      final msg = d is Map && d['message'] is String ? d['message'] as String : 'Erreur ${e.status}';
+      // 4xx : refus définitif ; 5xx : réessayer plus tard.
+      if (e.status >= 400 && e.status < 500) throw BackendRefusal(msg);
+      throw Exception(msg);
+    }
+  }
 
   Future<T> _guard<T>(Future<T> Function() call) async {
     try {

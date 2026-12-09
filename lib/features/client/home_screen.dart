@@ -2,6 +2,7 @@ import '../../core/animations.dart';
 import '../../core/design.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../common/notifications_screen.dart';
 import '../../core/format.dart';
@@ -34,7 +35,9 @@ class HomeScreen extends StatelessWidget {
     final level = every == null || last == null
         ? null
         : (1 - DateTime.now().difference(last.createdAt).inDays / every).clamp(0.0, 1.0).toDouble();
-    return ListView(padding: EdgeInsets.zero, children: [
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: ListView(padding: EdgeInsets.zero, children: [
       Backdrop(
         radius: const BorderRadius.vertical(bottom: Radius.circular(34)),
         child: Padding(
@@ -89,7 +92,7 @@ class HomeScreen extends StatelessWidget {
             Wrap(spacing: 14, runSpacing: 6, children: [
               _Feature(Icons.monitor_weight_outlined, tr('Pesé devant vous', 'Weighed in front of you')),
               _Feature(Icons.shield_outlined, tr('Contrôle offert', 'Free safety check')),
-              const _Feature(Icons.schedule, '7j/7'),
+              _Feature(Icons.schedule, tr('7j/7', '7 days a week')),
             ]),
             const SizedBox(height: 18),
             GestureDetector(
@@ -220,7 +223,7 @@ class HomeScreen extends StatelessWidget {
         child: SectionTitle(tr('Près de vous', 'Near you'), action: tr('Voir tout', 'See all'), onAction: onDepots),
       ),
       SizedBox(
-        height: 186,
+        height: 172,
         child: ListView.separated(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           scrollDirection: Axis.horizontal,
@@ -300,7 +303,7 @@ class HomeScreen extends StatelessWidget {
           ]),
         ),
       ),
-    ]);
+    ]));
   }
 }
 

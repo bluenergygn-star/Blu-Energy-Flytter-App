@@ -104,7 +104,7 @@ class BeCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(radius),
-        border: borderColor == null ? null : Border.all(color: borderColor!),
+        border: Border.all(color: borderColor ?? BE.border.withAlpha(150)),
         boxShadow: BE.shadow,
       ),
       child: child,
@@ -146,7 +146,7 @@ class StatusChip extends StatelessWidget {
           child: Text(label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: fg, fontWeight: FontWeight.w500)),
+              style: TextStyle(fontSize: 12, color: fg, fontWeight: FontWeight.w700)),
         ),
       ]),
     );
@@ -174,7 +174,7 @@ class Avatar extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
           child: Text(initials(name),
-              style: TextStyle(color: fg, fontSize: size * .36, fontWeight: FontWeight.w500)),
+              style: TextStyle(color: fg, fontSize: size * .36, fontWeight: FontWeight.w700)),
         ),
         if (online)
           Positioned(
@@ -218,8 +218,9 @@ class RoundIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: dark ? Colors.white.withAlpha(30) : Colors.white,
+        elevation: 0,
         shape: CircleBorder(
-            side: dark ? BorderSide.none : const BorderSide(color: Color(0xFFE3E7EE))),
+            side: dark ? BorderSide.none : const BorderSide(color: BE.border)),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
@@ -265,7 +266,7 @@ class SectionTitle extends StatelessWidget {
         padding: const EdgeInsets.only(top: 18, bottom: 8),
         child: Row(children: [
           Expanded(
-              child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+              child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -.2))),
           if (action != null)
             GestureDetector(
                 onTap: onAction,
@@ -304,11 +305,13 @@ class ChoicePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: const Duration(milliseconds: 180),
         padding: EdgeInsets.symmetric(horizontal: 12, vertical: sub == null ? 11 : 10),
         decoration: BoxDecoration(
           color: selected ? (sub == null ? BE.ink : const Color(0xFFF3F7FE)) : Colors.white,
@@ -323,14 +326,14 @@ class ChoicePill extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: sub == null ? 13 : 16,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w700,
                     color: selected && sub == null ? Colors.white : BE.text)),
             if (sub != null)
               Text(sub!, style: TextStyle(fontSize: 11.5, color: selected ? BE.blue : BE.muted)),
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -476,7 +479,7 @@ class ScanNavBar extends StatelessWidget {
               const SizedBox(height: 4),
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(labels[i], style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: color)),
+                child: Text(labels[i], style: TextStyle(fontSize: 10.5, fontWeight: i == index ? FontWeight.w800 : FontWeight.w600, color: color)),
               ),
             ]),
           ),
@@ -532,7 +535,11 @@ void toast(BuildContext context, String msg, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(msg),
+      content: Row(children: [
+        Icon(error ? Icons.error_outline : Icons.check_circle_outline, color: Colors.white, size: 20),
+        const SizedBox(width: 10),
+        Expanded(child: Text(msg)),
+      ]),
       backgroundColor: error ? BE.red : BE.dark,
     ));
 }
@@ -563,4 +570,83 @@ class OfflineBanner extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// État vide : icône, titre, explication et action facultative.
+class EmptyState extends StatelessWidget {
+  const EmptyState({super.key, required this.icon, required this.title, this.message, this.actionLabel, this.onAction});
+  final IconData icon;
+  final String title;
+  final String? message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 84,
+              height: 84,
+              decoration: const BoxDecoration(color: BE.blueLight, shape: BoxShape.circle),
+              child: Icon(icon, size: 38, color: BE.blue),
+            ),
+            const SizedBox(height: 20),
+            Text(title, textAlign: TextAlign.center, style: BeText.h2.copyWith(fontSize: 18)),
+            if (message != null) ...[
+              const SizedBox(height: 8),
+              Text(message!, textAlign: TextAlign.center, style: BeText.caption.copyWith(fontSize: 14)),
+            ],
+            if (actionLabel != null) ...[
+              const SizedBox(height: 20),
+              SizedBox(
+                width: 220,
+                child: FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+              ),
+            ],
+          ]),
+        ),
+      );
+}
+
+/// Bloc gris pulsant pendant un chargement (finit seul si l'écran se ferme).
+class Skeleton extends StatefulWidget {
+  const Skeleton({super.key, this.width, this.height = 16, this.radius = 10});
+  final double? width;
+  final double height;
+  final double radius;
+  @override
+  State<Skeleton> createState() => _SkeletonState();
+}
+
+class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+
+  @override
+  void initState() {
+    super.initState();
+    // Quelques passages seulement : aucune animation sans fin.
+    _c.repeat(reverse: true, count: 12);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) => Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            color: Color.lerp(const Color(0xFFE8EDF4), const Color(0xFFF3F6FA), _c.value),
+            borderRadius: BorderRadius.circular(widget.radius),
+          ),
+        ),
+      );
 }

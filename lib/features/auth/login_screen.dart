@@ -113,7 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: BlueLogo(size: 34, light: true),
                       )
                     : const Padding(
-                        padding: EdgeInsets.fromLTRB(24, 26, 24, 26),
+                        padding: EdgeInsets.fromLTRB(24, 22, 24, 30),
                         child: _Brand(),
                       ),
               ),
@@ -123,26 +123,24 @@ class _LoginScreenState extends State<LoginScreen> {
                   width: double.infinity,
                   decoration: const BoxDecoration(
                     color: BE.bg,
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(Rd.xl + 8)),
                   ),
                   child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(Rd.xl + 8)),
                     child: SingleChildScrollView(
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: EdgeInsets.fromLTRB(
-                          22, 26, 22, 24 + MediaQuery.of(context).padding.bottom),
+                          24, 28, 24, 24 + MediaQuery.of(context).padding.bottom),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(tr('Bienvenue', 'Welcome'),
-                            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 4),
+                        Text(tr('Bienvenue', 'Welcome'), style: BeText.h1.copyWith(fontSize: 30)),
+                        const SizedBox(height: 6),
                         Text(tr('Connectez-vous avec votre numéro de téléphone', 'Sign in with your phone number'),
-                            style: const TextStyle(color: BE.muted, fontSize: 14)),
+                            style: BeText.caption.copyWith(fontSize: 14.5)),
                         if (app.api.isDemo) ...[
                           const SizedBox(height: 22),
                           Row(children: [
                             Expanded(
-                              child: Text(tr('Choisissez un profil', 'Choose a profile'),
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                              child: Text(tr('Choisissez un profil', 'Choose a profile'), style: BeText.title),
                             ),
                             StatusChip(tr('Démo', 'Demo'), tone: ChipTone.orange),
                           ]),
@@ -153,26 +151,26 @@ class _LoginScreenState extends State<LoginScreen> {
                               selected: p.phone == selected?.phone,
                               onTap: () => _pick(p),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
                           ],
                         ],
-                        const SizedBox(height: 14),
+                        SizedBox(height: app.api.isDemo ? 16 : 28),
                         _Field(
                           label: tr('Numéro de téléphone', 'Phone number'),
                           child: Row(children: [
                             Container(
-                              height: 54,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              height: 56,
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                   color: Colors.white,
                                   border: Border.all(color: BE.border),
-                                  borderRadius: BorderRadius.circular(14)),
+                                  borderRadius: BorderRadius.circular(Rd.md)),
                               child: const Row(children: [
                                 _GuineaFlag(),
                                 SizedBox(width: 8),
                                 Text('+224',
-                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                               ]),
                             ),
                             const SizedBox(width: 8),
@@ -184,20 +182,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                   FilteringTextInputFormatter.digitsOnly,
                                   LengthLimitingTextInputFormatter(9),
                                 ],
-                                style: const TextStyle(fontSize: 17, letterSpacing: 1),
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.2),
                                 decoration: const InputDecoration(hintText: '622 45 •• ••'),
                               ),
                             ),
                           ]),
                         ),
                         if (_codeSent) ...[
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           _Field(
                             label: tr('Code reçu par SMS', 'Code received by SMS'),
                             child: _CodeBoxes(_code, length: app.api.codeLength),
                           ),
                         ],
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 22),
                         FilledButton(
                           onPressed: _busy ? null : _continue,
                           child: _busy
@@ -206,7 +204,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                   height: 22,
                                   child: CircularProgressIndicator(
                                       strokeWidth: 2.5, color: Colors.white))
-                              : Text(_codeSent ? tr('Continuer', 'Continue') : tr('Recevoir le code', 'Get the code')),
+                              : Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Flexible(child: Text(_codeSent ? tr('Continuer', 'Continue') : tr('Recevoir le code', 'Get the code'), overflow: TextOverflow.ellipsis)),
+                                  const SizedBox(width: 8),
+                                  const Icon(Icons.arrow_forward_rounded, size: 20),
+                                ]),
                         ),
                         if (_codeSent && !_busy)
                           Center(
@@ -221,13 +223,20 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 10),
                         const Center(child: LanguageSwitch()),
                         const SizedBox(height: 10),
-                        Center(
-                          child: Text(
-                            tr('Un numéro de téléphone ouvre un seul espace : client, livreur ou vendeur', 'One phone number opens a single space: customer, driver or seller'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: BE.faint, fontSize: 12.5),
+                        Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 1),
+                            child: Icon(Icons.lock_outline, size: 14, color: BE.faint),
                           ),
-                        ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              tr('Un numéro de téléphone ouvre un seul espace : client, livreur ou vendeur', 'One phone number opens a single space: customer, driver or seller'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: BE.faint, fontSize: 12.5, height: 1.4),
+                            ),
+                          ),
+                        ]),
                       ]),
                     ),
                   ),
@@ -245,18 +254,26 @@ class _Brand extends StatelessWidget {
   const _Brand();
   @override
   Widget build(BuildContext context) => Row(children: [
-        const Rise(child: BlueSymbol(size: 68, bg: Colors.white, fg: BE.blue)),
-        const SizedBox(width: 14),
+        Rise(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [BoxShadow(color: Colors.black.withAlpha(50), blurRadius: 18, offset: const Offset(0, 8))],
+            ),
+            child: const BlueSymbol(size: 60, bg: Colors.white, fg: BE.blue),
+          ),
+        ),
+        const SizedBox(width: 16),
         Expanded(
           child: Rise(
             order: 1,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text.rich(TextSpan(children: [
-                TextSpan(text: 'blue ', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
-                TextSpan(text: 'energy', style: TextStyle(fontSize: 16, color: Colors.white70)),
+                TextSpan(text: 'blue ', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1)),
+                TextSpan(text: 'energy', style: TextStyle(fontSize: 17, color: Colors.white70, fontWeight: FontWeight.w500)),
               ]), style: TextStyle(color: Colors.white, height: 1.1)),
               Text(tr('Livré. Pesé. Sécurisé.', 'Delivered. Weighed. Secured.'),
-                  style: serif(19, color: const Color(0xFFC7D6F3))),
+                  style: serif(20, color: const Color(0xFFC7D6F3))),
             ]),
           ),
         ),
@@ -271,7 +288,7 @@ class _CodeBoxes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 60,
+        height: 62,
         child: Stack(children: [
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,
@@ -327,8 +344,8 @@ class _Field extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(color: BE.muted, fontSize: 13, fontWeight: FontWeight.w500)),
-        const SizedBox(height: 6),
+        Text(label, style: const TextStyle(color: BE.text, fontSize: 13, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
         child,
       ]);
 }
@@ -349,32 +366,27 @@ class _ProfileTile extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: motion(context, 180),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: selected ? BE.blue : Colors.white, width: 2),
-            boxShadow: BE.shadow,
+            color: selected ? const Color(0xFFF3F7FE) : Colors.white,
+            borderRadius: BorderRadius.circular(Rd.md + 2),
+            border: Border.all(color: selected ? BE.blue : BE.border, width: selected ? 1.8 : 1),
+            boxShadow: selected ? const [] : BE.shadowSm,
           ),
           child: Row(children: [
             IconBubble(profile.icon,
-                size: 44,
+                size: 40,
                 bg: selected ? BE.blue : BE.blueLight,
                 fg: selected ? Colors.white : BE.blue),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(profile.role,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 2),
+                Text(profile.role, style: BeText.title),
+                const SizedBox(height: 1),
                 Text(profile.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: BE.text)),
-                Text(profile.hint,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: BE.muted)),
+                    style: BeText.caption),
               ]),
             ),
             const SizedBox(width: 8),

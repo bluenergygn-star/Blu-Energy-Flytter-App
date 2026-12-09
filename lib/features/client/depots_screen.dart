@@ -101,7 +101,7 @@ class _DepotsScreenState extends State<DepotsScreen> {
         Align(
           alignment: Alignment.bottomCenter,
           child: Container(
-            height: 244,
+            height: 228,
             padding: const EdgeInsets.fromLTRB(16, 12, 0, 12),
             decoration: const BoxDecoration(
               color: BE.bg,
@@ -187,54 +187,63 @@ class DepotCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = depot;
-    return GestureDetector(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DepotDetailScreen(depot: d))),
-      child: Container(
-        width: 180,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: BE.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            height: 80,
-            padding: const EdgeInsets.all(10),
-            decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B6BDD), Color(0xFF0A3A92)])),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const BlueSymbol(size: 38, bg: Colors.white, fg: BE.blue),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(color: BE.ink.withAlpha(180), borderRadius: BorderRadius.circular(20)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.circle, size: 7, color: d.open ? const Color(0xFF4ADE80) : const Color(0xFFF87171)),
-                  const SizedBox(width: 5),
-                  Text(d.open ? tr('Ouvert', 'Open') : tr('Fermé', 'Closed'),
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                ]),
-              ),
-            ]),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Rd.lg),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DepotDetailScreen(depot: d))),
+        child: Container(
+          width: 184,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(Rd.lg),
+            border: Border.all(color: BE.border),
+            boxShadow: BE.shadow,
           ),
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w500)),
-              Text('${dec(d.distanceKm.toStringAsFixed(1))} km',
-                  style: const TextStyle(color: BE.muted, fontSize: 12)),
-              const SizedBox(height: 6),
-              Row(children: [
-                StatusChip('6 kg', tone: d.stock6 > 0 ? ChipTone.green : ChipTone.red),
-                const SizedBox(width: 4),
-                StatusChip(tr('12,5 kg', '12.5 kg'), tone: d.stock12 > 0 ? ChipTone.green : ChipTone.red),
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              height: 70,
+              padding: const EdgeInsets.all(10),
+              decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                      begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B6BDD), Color(0xFF0A3A92)])),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const BlueSymbol(size: 36, bg: Colors.white, fg: BE.blue),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(color: BE.ink.withAlpha(180), borderRadius: BorderRadius.circular(20)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.circle, size: 7, color: d.open ? const Color(0xFF4ADE80) : const Color(0xFFF87171)),
+                    const SizedBox(width: 5),
+                    Text(d.open ? tr('Ouvert', 'Open') : tr('Fermé', 'Closed'),
+                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
               ]),
-            ]),
-          ),
-        ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(d.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: BeText.title.copyWith(fontSize: 15)),
+                const SizedBox(height: 2),
+                Row(children: [
+                  const Icon(Icons.near_me_outlined, size: 13, color: BE.muted),
+                  const SizedBox(width: 4),
+                  Text('${dec(d.distanceKm.toStringAsFixed(1))} km', style: BeText.caption),
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  StatusChip('6 kg', tone: d.stock6 > 0 ? ChipTone.green : ChipTone.red),
+                  const SizedBox(width: 4),
+                  StatusChip(tr('12,5 kg', '12.5 kg'), tone: d.stock12 > 0 ? ChipTone.green : ChipTone.red),
+                ]),
+              ]),
+            ),
+          ]),
+        ),
       ),
     );
   }

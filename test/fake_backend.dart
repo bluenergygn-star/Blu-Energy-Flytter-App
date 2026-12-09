@@ -38,6 +38,14 @@ class FakeBackend implements Backend {
       rows[table] ?? [];
 
   @override
+  Future<Map<String, dynamic>> invoke(String fn, Map<String, dynamic> body) async {
+    calls.add((fn, body));
+    final reply = replies[fn];
+    if (reply is Exception) throw reply;
+    return Map<String, dynamic>.from((reply as Map?) ?? {'ok': true});
+  }
+
+  @override
   Future<void> insert(String table, Map<String, dynamic> row) async {
     final reply = replies['insert'];
     if (reply is Exception) throw reply;

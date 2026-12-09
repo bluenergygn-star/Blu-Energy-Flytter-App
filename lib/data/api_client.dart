@@ -206,6 +206,19 @@ class ApiClient {
     return _rows(await backend!.rpc('my_orders'));
   }
 
+  /// Adresse de la page de paiement Chap Chap Pay pour une commande déjà envoyée au serveur.
+  /// Lève [ApiException] avec un message lisible si le paiement est refusé.
+  Future<String> createPayment(String clientRef) async {
+    try {
+      final r = await backend!.invoke('create_payment', {'client_ref': clientRef});
+      final url = r['url'] as String?;
+      if (r['ok'] != true || url == null) throw ApiException((r['message'] as String?) ?? tr('Paiement indisponible', 'Payment unavailable'));
+      return url;
+    } on BackendRefusal catch (e) {
+      throw ApiException(e.message);
+    }
+  }
+
   /// Commandes des clients rattachées au site du vendeur (RPC `vendor_orders`).
   /// Retourne null en démonstration : la liste locale reste la référence.
   Future<List<SiteOrder>?> fetchSiteOrders() async {
