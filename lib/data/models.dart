@@ -27,7 +27,8 @@ extension RoleLabel on Role {
 enum BottleFormat { kg6, kg12 }
 
 extension BottleFormatX on BottleFormat {
-  String get label => this == BottleFormat.kg6 ? '6 kg' : tr('12,5 kg', '12.5 kg');
+  String get label =>
+      this == BottleFormat.kg6 ? '6 kg' : tr('12,5 kg', '12.5 kg');
   double get weight => this == BottleFormat.kg6 ? 6.0 : 12.5;
 
   /// Prix homologué de la recharge (échange).
@@ -50,9 +51,8 @@ extension PaymentLabel on PaymentMethod {
         PaymentMethod.cash => tr('Espèces', 'Cash'),
         PaymentMethod.wallet => tr('Portefeuille gaz', 'Gas wallet'),
       };
-  static PaymentMethod fromName(String n) =>
-      PaymentMethod.values.firstWhere((p) => p.name == n,
-          orElse: () => PaymentMethod.cash);
+  static PaymentMethod fromName(String n) => PaymentMethod.values
+      .firstWhere((p) => p.name == n, orElse: () => PaymentMethod.cash);
 }
 
 /// Statut d'envoi vers le back-office (mode hors ligne).
@@ -75,6 +75,14 @@ class UserSession {
     this.siteId,
   });
 
+  UserSession copyWith({String? name}) => UserSession(
+        phone: phone,
+        name: name ?? this.name,
+        role: role,
+        token: token,
+        siteId: siteId,
+      );
+
   Map<String, dynamic> toJson() => {
         'phone': phone,
         'name': name,
@@ -86,7 +94,9 @@ class UserSession {
   /// Une catégorie inconnue n'est jamais remplacée par « client » : on refuse la session.
   factory UserSession.fromJson(Map<String, dynamic> j) {
     final role = roleFromServer(j['role']);
-    if (role == null) throw FormatException(tr('Catégorie de compte inconnue : ${j['role']}', 'Unknown account category: ${j['role']}'));
+    if (role == null)
+      throw FormatException(tr('Catégorie de compte inconnue : ${j['role']}',
+          'Unknown account category: ${j['role']}'));
     return UserSession(
       phone: j['phone'] as String,
       name: j['name'] as String,
@@ -117,6 +127,8 @@ class Depot {
   /// Position relative sur la carte stylisée (0..1).
   final double mapX;
   final double mapY;
+  final double? latitude;
+  final double? longitude;
 
   const Depot({
     required this.id,
@@ -131,6 +143,8 @@ class Depot {
     this.forceClosed = false,
     required this.mapX,
     required this.mapY,
+    this.latitude,
+    this.longitude,
   });
 
   /// « 7h », « 20h30 »
@@ -167,7 +181,13 @@ class Depot {
 
   bool get open => isOpenAt(DateTime.now());
 
-  Depot copyWith({int? stock6, int? stock12, int? opensMin, int? closesMin, bool? forceClosed}) => Depot(
+  Depot copyWith(
+          {int? stock6,
+          int? stock12,
+          int? opensMin,
+          int? closesMin,
+          bool? forceClosed}) =>
+      Depot(
         id: id,
         name: name,
         isRelay: isRelay,
@@ -180,14 +200,26 @@ class Depot {
         forceClosed: forceClosed ?? this.forceClosed,
         mapX: mapX,
         mapY: mapY,
+        latitude: latitude,
+        longitude: longitude,
       );
 }
 
-enum OrderStatus { received, assigned, prepared, onTheWay, delivered, closed, failed, cancelled }
+enum OrderStatus {
+  received,
+  assigned,
+  prepared,
+  onTheWay,
+  delivered,
+  closed,
+  failed,
+  cancelled
+}
 
 extension OrderStatusLabel on OrderStatus {
   /// Tant que la bouteille n'est pas préparée, le client peut annuler.
-  bool get cancellable => this == OrderStatus.received || this == OrderStatus.assigned;
+  bool get cancellable =>
+      this == OrderStatus.received || this == OrderStatus.assigned;
 
   String get label => switch (this) {
         OrderStatus.cancelled => tr('Annulée', 'Cancelled'),
@@ -273,14 +305,17 @@ class OrderType {
   bool get isDelivery => mode == OrderMode.delivery;
 
   /// « Livraison de gaz », « Achat de gaz », « Livraison de matériel », « Achat de matériel »
-  String get label => tr('${isPurchase ? 'Achat' : 'Livraison'} de ${isGas ? 'gaz' : 'matériel'}', '${isGas ? 'Gas' : 'Equipment'} ${isPurchase ? 'purchase' : 'delivery'}');
+  String get label => tr(
+      '${isPurchase ? 'Achat' : 'Livraison'} de ${isGas ? 'gaz' : 'matériel'}',
+      '${isGas ? 'Gas' : 'Equipment'} ${isPurchase ? 'purchase' : 'delivery'}');
 
   /// Ce qui est commandé : « Recharge 12,5 kg » ou « Détendeur × 2 ».
   String what(BottleFormat f) => isGas
       ? '${isPurchase ? tr('Gaz', 'Gas') : tr('Recharge', 'Refill')} ${f.label}'
       : '${itemName == null ? tr('Matériel', 'Equipment') : trv(itemName!)}${qty > 1 ? ' × $qty' : ''}';
 
-  int get unitPrice => equipmentCatalog.where((e) => e.code == itemCode).firstOrNull?.price ?? 0;
+  int get unitPrice =>
+      equipmentCatalog.where((e) => e.code == itemCode).firstOrNull?.price ?? 0;
 
   /// Montant : prix homologué du gaz, ou prix du matériel × quantité.
   int amountFor(BottleFormat f) => isGas ? f.price : unitPrice * qty;
@@ -388,7 +423,9 @@ class GasOrder {
   factory GasOrder.fromServer(Map<String, dynamic> r) => GasOrder(
         ref: r['ref'] as String,
         format: r['format'] == 'kg6' ? BottleFormat.kg6 : BottleFormat.kg12,
-        address: (r['area'] as String?)?.isNotEmpty == true ? r['area'] as String : tr('Adresse non précisée', 'No address given'),
+        address: (r['area'] as String?)?.isNotEmpty == true
+            ? r['area'] as String
+            : tr('Adresse non précisée', 'No address given'),
         landmark: (r['landmark'] as String?) ?? '',
         slot: (r['slot'] as String?) ?? '',
         payment: switch (r['payment']) {
@@ -397,7 +434,8 @@ class GasOrder {
           'portefeuille' => PaymentMethod.wallet,
           _ => PaymentMethod.cash,
         },
-        createdAt: DateTime.tryParse('${r['created_at']}')?.toLocal() ?? DateTime.now(),
+        createdAt: DateTime.tryParse('${r['created_at']}')?.toLocal() ??
+            DateTime.now(),
         status: orderStatusFromServer(r['status'] as String?),
         sync: SyncStatus.synced,
         driverName: r['driver'] as String?,
@@ -521,8 +559,9 @@ class Bottle {
 enum SaleType { exchange, firstBottle }
 
 extension SaleTypeLabel on SaleType {
-  String get label =>
-      this == SaleType.exchange ? tr('Échange', 'Exchange') : tr('1re bouteille + consigne', '1st bottle + deposit');
+  String get label => this == SaleType.exchange
+      ? tr('Échange', 'Exchange')
+      : tr('1re bouteille + consigne', '1st bottle + deposit');
 }
 
 /// Vente scannée au comptoir par un vendeur. Enregistrée d'abord sur le
@@ -657,7 +696,8 @@ class SiteOrder {
         _ => false,
       };
 
-  bool get done => status == OrderStatus.delivered || status == OrderStatus.closed;
+  bool get done =>
+      status == OrderStatus.delivered || status == OrderStatus.closed;
 
   /// Rang de l'étape dans le parcours normal (0 reçue … 4 livrée), -1 si interrompue.
   int get step => switch (status) {
@@ -691,25 +731,30 @@ class SiteOrder {
         ref: j['ref'] as String,
         clientName: (j['clientName'] as String?) ?? tr('Client', 'Customer'),
         clientPhone: (j['clientPhone'] as String?) ?? '',
-        format: BottleFormat.values.asNameMap()[j['format']] ?? BottleFormat.kg12,
+        format:
+            BottleFormat.values.asNameMap()[j['format']] ?? BottleFormat.kg12,
         area: (j['area'] as String?) ?? '',
         landmark: (j['landmark'] as String?) ?? '',
         slot: (j['slot'] as String?) ?? '',
         payment: PaymentLabel.fromName((j['payment'] as String?) ?? 'cash'),
         createdAt: DateTime.parse(j['createdAt'] as String),
-        status: OrderStatus.values.asNameMap()[j['status']] ?? OrderStatus.received,
+        status:
+            OrderStatus.values.asNameMap()[j['status']] ?? OrderStatus.received,
         driverName: j['driverName'] as String?,
         bottleCode: j['bottleCode'] as String?,
         weighed: (j['weighed'] as num?)?.toDouble(),
-        deliveredAt:
-            j['deliveredAt'] == null ? null : DateTime.parse(j['deliveredAt'] as String),
+        deliveredAt: j['deliveredAt'] == null
+            ? null
+            : DateTime.parse(j['deliveredAt'] as String),
         type: OrderType.fromJson(j['type']),
       );
 
   /// Ligne renvoyée par la fonction `vendor_orders` du back-office
   /// (statuts français : recue, affectee, preparee, en_route, livree…).
   factory SiteOrder.fromServer(Map<String, dynamic> j) {
-    final fmt = (j['format'] as String?) == 'kg6' ? BottleFormat.kg6 : BottleFormat.kg12;
+    final fmt = (j['format'] as String?) == 'kg6'
+        ? BottleFormat.kg6
+        : BottleFormat.kg12;
     final pay = switch (j['payment'] as String?) {
       'orange_money' || 'orangeMoney' => 'orangeMoney',
       'momo' => 'momo',
@@ -753,7 +798,9 @@ class SiteClient {
 
   /// Montant total des achats (ventes acceptées + commandes livrées).
   int get spent =>
-      sales.where((s) => s.sync != SyncStatus.rejected).fold(0, (t, s) => t + s.amount) +
+      sales
+          .where((s) => s.sync != SyncStatus.rejected)
+          .fold(0, (t, s) => t + s.amount) +
       orders.where((o) => o.done).fold(0, (t, o) => t + o.amount);
 
   int get openOrders => orders.where((o) => o.open).length;
@@ -797,7 +844,8 @@ class SiteStock {
 
   int full(BottleFormat f) => f == BottleFormat.kg6 ? full6 : full12;
   int empty(BottleFormat f) => f == BottleFormat.kg6 ? empty6 : empty12;
-  int capacity(BottleFormat f) => f == BottleFormat.kg6 ? capacity6 : capacity12;
+  int capacity(BottleFormat f) =>
+      f == BottleFormat.kg6 ? capacity6 : capacity12;
   int threshold(BottleFormat f) =>
       f == BottleFormat.kg6 ? threshold6 : threshold12;
   bool low(BottleFormat f) => full(f) < threshold(f);
@@ -919,7 +967,8 @@ class ChatMessage {
   final bool mine;
   final String time;
   final String? author;
-  const ChatMessage(this.text, {required this.mine, required this.time, this.author});
+  const ChatMessage(this.text,
+      {required this.mine, required this.time, this.author});
 }
 
 /// Nature d'une notification. Le nom (`name`) est aussi celui envoyé par le
@@ -935,6 +984,7 @@ enum NotifKind {
   orderClosed,
   orderCancelled,
   orderFailed,
+  paymentReceived,
   // Livreur
   courseAssigned,
   courseCancelled,
@@ -1019,7 +1069,8 @@ class AppNotification {
 /// Action en attente d'envoi au back-office (file hors ligne).
 class PendingAction {
   final String id;
-  final String type; // 'sale' | 'order' | 'cancel' | 'confirm' | 'restock' | 'delivery' | 'complaint'
+  final String
+      type; // 'sale' | 'order' | 'cancel' | 'confirm' | 'restock' | 'delivery' | 'complaint'
   final Map<String, dynamic> payload;
   final DateTime createdAt;
   int attempts;

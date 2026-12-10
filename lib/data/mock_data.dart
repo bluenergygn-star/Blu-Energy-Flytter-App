@@ -7,6 +7,7 @@ class MockData {
   static const depots = <Depot>[
     Depot(
         id: 'kipe',
+        latitude: 9.6412, longitude:  -13.6290,
         name: 'Dépôt Kipé',
         isRelay: false,
         address: 'Kipé, près du rond-point',
@@ -19,6 +20,7 @@ class MockData {
         mapY: .30),
     Depot(
         id: 'taouyah',
+        latitude: 9.6250, longitude:  -13.6420,
         name: 'Relais Taouyah',
         isRelay: true,
         address: 'Taouyah, après la mosquée',
@@ -31,6 +33,7 @@ class MockData {
         mapY: .22),
     Depot(
         id: 'kaloum',
+        latitude: 9.5092, longitude:  -13.7122,
         name: 'Dépôt Kaloum',
         isRelay: false,
         address: 'Rue KA-020, face à la station',
@@ -43,6 +46,7 @@ class MockData {
         mapY: .72),
     Depot(
         id: 'lambanyi',
+        latitude: 9.6630, longitude:  -13.6040,
         name: 'Relais Lambanyi',
         isRelay: true,
         address: 'Lambanyi, carrefour',
@@ -55,6 +59,7 @@ class MockData {
         mapY: .62),
     Depot(
         id: 'matoto',
+        latitude: 9.6060, longitude:  -13.6040,
         name: 'Dépôt Matoto',
         isRelay: false,
         address: 'Matoto marché',
@@ -67,6 +72,7 @@ class MockData {
         mapY: .45),
     Depot(
         id: 'nongo',
+        latitude: 9.6780, longitude:  -13.6230,
         name: 'Relais Nongo',
         isRelay: true,
         address: 'Nongo, école primaire',

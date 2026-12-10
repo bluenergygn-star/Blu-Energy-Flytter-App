@@ -6,7 +6,6 @@
 //   2. la signature HMAC (CCP-HMAC-Signature) du corps brut doit correspondre (clé d'encryptage) ;
 //   3. le statut n'est jamais pris dans le message : on le redemande à Chap Chap Pay.
 // Secrets : CCP_API_KEY, CCP_ENCRYPTION_KEY ; facultatifs : CCP_BASE_URL.
-// CCP_HMAC=off désactive seulement l'étape 2 (à n'utiliser que pour déboguer en test : l'étape 3 protège déjà).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const enc = new TextEncoder();
@@ -30,14 +29,13 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('POST seulement', { status: 405 });
   const apiKey = Deno.env.get('CCP_API_KEY');
   const secret = Deno.env.get('CCP_ENCRYPTION_KEY');
-  if (!apiKey) return new Response('Non configuré', { status: 500 });
+  if (!apiKey || !secret) return new Response('Configuration de paiement incomplète', { status: 500 });
 
   const raw = await req.text();
 
   if (!sameText(req.headers.get('CCP-Api-Key') ?? '', apiKey)) return new Response('Clé refusée', { status: 401 });
 
-  // Sans CCP_ENCRYPTION_KEY, l'étape 2 est sautée (le statut reste revérifié à l'étape 3).
-  if (secret && Deno.env.get('CCP_HMAC') !== 'off') {
+  {
     const got = (req.headers.get('CCP-HMAC-Signature') ?? '').replace(/^sha256=/i, '').trim();
     const sig = await hmac(secret, raw);
     if (!sameText(got.toLowerCase(), toHex(sig)) && !sameText(got, toB64(sig))) {

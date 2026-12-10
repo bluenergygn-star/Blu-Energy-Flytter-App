@@ -1,8 +1,17 @@
+import 'dart:async';
+
 import '../core/i18n.dart';
 import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'models.dart';
+
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+}
 
 /// Notifications du système (barre d'état du téléphone).
 ///
@@ -13,9 +22,33 @@ import 'models.dart';
 class PushService {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
+  FirebaseMessaging? _messaging;
+  StreamSubscription<RemoteMessage>? _messageSubscription;
+  StreamSubscription<RemoteMessage>? _openSubscription;
+  StreamSubscription<String>? _registeredSubscription;
+  StreamSubscription<String>? _unregisteredSubscription;
+  bool _firebaseReady = false;
+  bool _pendingOpen = false;
+  String? _installationId;
+  VoidCallback? _onOpen;
 
   /// Appelé quand l'utilisateur touche une notification du système.
-  VoidCallback? onOpen;
+  set onOpen(VoidCallback? callback) {
+    _onOpen = callback;
+    if (callback != null && _pendingOpen) {
+      _pendingOpen = false;
+      scheduleMicrotask(callback);
+    }
+  }
+
+  /// Notification FCM reçue au premier plan, intégrée au centre existant.
+  ValueChanged<AppNotification>? onMessage;
+
+  /// Enregistre le Firebase Installation ID (FID) après connexion.
+  Future<void> Function(String installationId)? onRegistered;
+
+  String get platform => defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
+  String? get installationId => _installationId;
 
   static AndroidNotificationDetails get _channel => AndroidNotificationDetails(
     'blue_energy_events',
@@ -37,16 +70,51 @@ class PushService {
             requestSoundPermission: false,
           ),
         ),
-        onDidReceiveNotificationResponse: (_) => onOpen?.call(),
+        onDidReceiveNotificationResponse: (_) => _dispatchOpen(),
       );
       _ready = true;
     } catch (e) {
       debugPrint('Notifications système indisponibles : $e');
     }
+
+    if (defaultTargetPlatform != TargetPlatform.android && defaultTargetPlatform != TargetPlatform.iOS) return;
+    try {
+      await Firebase.initializeApp();
+      _messaging = FirebaseMessaging.instance;
+      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+      _messageSubscription = FirebaseMessaging.onMessage.listen(_receiveRemoteMessage);
+      _openSubscription = FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        _receiveRemoteMessage(message);
+        _dispatchOpen();
+      });
+      _registeredSubscription = _messaging!.onRegistered.listen((installationId) {
+        _installationId = installationId;
+        final callback = onRegistered;
+        if (callback != null) unawaited(callback(installationId));
+      });
+      _unregisteredSubscription = _messaging!.onUnregistered.listen((installationId) {
+        if (_installationId == installationId) _installationId = null;
+      });
+      final initialMessage = await _messaging!.getInitialMessage();
+      if (initialMessage != null) {
+        _receiveRemoteMessage(initialMessage);
+        _dispatchOpen();
+      }
+      _firebaseReady = true;
+    } catch (e) {
+      debugPrint('Firebase Messaging indisponible : $e');
+    }
   }
 
   /// Demande l'autorisation d'afficher des notifications (Android 13+, iOS).
   Future<void> requestPermission() async {
+    if (_firebaseReady) {
+      try {
+        await _messaging?.requestPermission(alert: true, badge: true, sound: true);
+      } catch (e) {
+        debugPrint('Autorisation FCM refusée : $e');
+      }
+    }
     if (!_ready) return;
     try {
       await _plugin
@@ -57,6 +125,54 @@ class PushService {
           ?.requestPermissions(alert: true, badge: true, sound: true);
     } catch (e) {
       debugPrint('Autorisation de notification refusée : $e');
+    }
+  }
+
+  Future<void> register() async {
+    if (!_firebaseReady) return;
+    await _messaging?.register();
+  }
+
+  Future<void> unregister() async {
+    if (!_firebaseReady) return;
+    await _messaging?.unregister();
+  }
+
+  Future<void> dispose() async {
+    await _messageSubscription?.cancel();
+    await _openSubscription?.cancel();
+    await _registeredSubscription?.cancel();
+    await _unregisteredSubscription?.cancel();
+  }
+
+  void _receiveRemoteMessage(RemoteMessage message) {
+    final data = message.data;
+    final rawId = data['notification_id'] ?? data['id'];
+    final kindName = data['kind'];
+    final kind = NotifKind.values.firstWhere(
+      (value) => value.name == kindName,
+      orElse: () => NotifKind.info,
+    );
+    final rawDate = data['created_at'] ?? data['at'];
+    final at = rawDate == null ? null : DateTime.tryParse(rawDate)?.toLocal();
+    final title = message.notification?.title ?? data['title'] ?? tr('Nouvelle notification', 'New notification');
+    final body = message.notification?.body ?? data['body'] ?? '';
+    onMessage?.call(AppNotification(
+      id: rawId == null ? 'fcm-${message.messageId ?? DateTime.now().microsecondsSinceEpoch}' : 'srv-$rawId',
+      kind: kind,
+      title: title,
+      body: body,
+      at: at ?? DateTime.now(),
+      ref: data['ref'],
+    ));
+  }
+
+  void _dispatchOpen() {
+    final callback = _onOpen;
+    if (callback == null) {
+      _pendingOpen = true;
+    } else {
+      callback();
     }
   }
 

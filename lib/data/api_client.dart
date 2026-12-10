@@ -23,7 +23,8 @@ class ApiClient {
   /// Une connexion enregistrée sur le téléphone est-elle encore valable ?
   bool get signedIn => backend?.signedIn ?? true;
 
-  static String _international(String phone) => '+224${phone.replaceAll(' ', '')}';
+  static String _international(String phone) =>
+      '+224${phone.replaceAll(' ', '')}';
 
   /// Envoie le code SMS de connexion.
   Future<void> requestOtp(String phone) async {
@@ -34,7 +35,8 @@ class ApiClient {
     try {
       await backend!.sendOtp(_international(phone));
     } catch (_) {
-      throw ApiException(tr('Envoi du code impossible', 'Could not send the code'));
+      throw ApiException(
+          tr('Envoi du code impossible', 'Could not send the code'));
     }
   }
 
@@ -42,7 +44,8 @@ class ApiClient {
   Future<UserSession> verifyOtp(String phone, String code) async {
     if (isDemo) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
-      if (code.length != codeLength) throw ApiException(tr('Code incorrect', 'Wrong code'));
+      if (code.length != codeLength)
+        throw ApiException(tr('Code incorrect', 'Wrong code'));
       return _demoAccount(phone);
     }
     try {
@@ -67,13 +70,17 @@ class ApiClient {
     // (admin, dispatch…) n'a pas d'espace dans l'application.
     final role = roleFromServer(profile?['role']);
     if (role == null) {
-      throw ApiException(tr('Ce numéro n\'a pas d\'espace dans l\'application. '
-          'Contactez blue energy.', 'This number has no space in the app. Contact blue energy.'));
+      throw ApiException(tr(
+          'Ce numéro n\'a pas d\'espace dans l\'application. '
+              'Contactez blue energy.',
+          'This number has no space in the app. Contact blue energy.'));
     }
     final siteCode = (ws?['site'] as Map?)?['code'] as String?;
     if (role == Role.vendor && siteCode == null) {
-      throw ApiException(tr('Ce compte vendeur n\'est rattaché à aucun point de vente. '
-          'Contactez blue energy.', 'This seller account is not attached to any point of sale. Contact blue energy.'));
+      throw ApiException(tr(
+          'Ce compte vendeur n\'est rattaché à aucun point de vente. '
+              'Contactez blue energy.',
+          'This seller account is not attached to any point of sale. Contact blue energy.'));
     }
     return UserSession(
       phone: phone,
@@ -93,6 +100,28 @@ class ApiClient {
     }
   }
 
+  /// Lie un Firebase Installation ID au compte connecté. RPC fourni par le dashboard.
+  Future<void> registerPushDevice(
+      String installationId, String platform) async {
+    if (isDemo) return;
+    await backend!.rpc('register_push_device',
+        {'p_installation_id': installationId, 'p_platform': platform});
+  }
+
+  /// Retire l'installation Firebase du compte avant la déconnexion.
+  Future<void> unregisterPushDevice(String installationId) async {
+    if (isDemo) return;
+    await backend!
+        .rpc('unregister_push_device', {'p_installation_id': installationId});
+  }
+
+  /// Updates the authenticated client's name in the profile and customer record.
+  Future<void> updateClientProfileName(String fullName) async {
+    if (isDemo) return;
+    await backend!
+        .rpc('update_client_profile_name', {'p_full_name': fullName.trim()});
+  }
+
   /// Comptes de démonstration :
   ///  - numéro commençant par 66 → livreur (Mamadou Diallo)
   ///  - numéro commençant par 65 → vendeur (Saran Keïta, Relais Taouyah)
@@ -101,7 +130,10 @@ class ApiClient {
     final p = phone.replaceAll(' ', '');
     if (p.startsWith('66')) {
       return UserSession(
-          phone: phone, name: 'Mamadou Diallo', role: Role.driver, token: 'demo');
+          phone: phone,
+          name: 'Mamadou Diallo',
+          role: Role.driver,
+          token: 'demo');
     }
     if (p.startsWith('65')) {
       return UserSession(
@@ -124,21 +156,25 @@ class ApiClient {
       return null;
     }
     final server = backend!;
-    if (!server.signedIn) throw ApiException(tr('Reconnectez-vous', 'Sign in again'));
+    if (!server.signedIn)
+      throw ApiException(tr('Reconnectez-vous', 'Sign in again'));
     final p = action.payload;
     final dynamic result;
     try {
       result = await switch (action.type) {
         'cancel' => server.rpc('cancel_order', {'p_ref': p['ref']}),
         'complaint' => _sendComplaint(server, action),
-        'confirm' => server.rpc('confirm_delivery', {'p_ref': p['ref'], 'p_bottle': p['bottle']}),
-        _ => server.rpc('app_sync', {'p_type': action.type, 'p_id': action.id, 'p': _utcDates(p)}),
+        'confirm' => server.rpc(
+            'confirm_delivery', {'p_ref': p['ref'], 'p_bottle': p['bottle']}),
+        _ => server.rpc('app_sync',
+            {'p_type': action.type, 'p_id': action.id, 'p': _utcDates(p)}),
       };
     } on BackendRefusal catch (e) {
       return e.message;
     }
     if (result is Map && result['ok'] == false) {
-      return (result['message'] as String?) ?? tr('Refusée par le dashboard', 'Rejected by the dashboard');
+      return (result['message'] as String?) ??
+          tr('Refusée par le dashboard', 'Rejected by the dashboard');
     }
     if (result is Map) action.serverRef = result['ref'] as String?;
     return null;
@@ -146,20 +182,28 @@ class ApiClient {
 
   /// Signalement d'un client : ajouté à la table `complaints` (droit d'écriture du client).
   /// L'identifiant en tête de description évite un doublon si l'envoi est répété.
-  static Future<Map<String, dynamic>?> _sendComplaint(Backend server, PendingAction a) async {
+  static Future<Map<String, dynamic>?> _sendComplaint(
+      Backend server, PendingAction a) async {
     final customer = await server.rpc('current_customer_id');
     if (customer == null) {
-      return {'ok': false, 'message': tr('Compte client introuvable', 'Customer account not found')};
+      return {
+        'ok': false,
+        'message': tr('Compte client introuvable', 'Customer account not found')
+      };
     }
     final tag = '[${a.id}]';
-    final already = await server.find('complaints', 'id', column: 'description', like: '$tag%');
+    final already = await server.find('complaints', 'id',
+        column: 'description', like: '$tag%');
     if (already.isNotEmpty) return null;
     final ref = a.payload['ref'] as String?;
-    final order = ref == null ? const <Map<String, dynamic>>[] : await server.find('orders', 'id', column: 'ref', like: ref);
+    final order = ref == null
+        ? const <Map<String, dynamic>>[]
+        : await server.find('orders', 'id', column: 'ref', like: ref);
     await server.insert('complaints', {
       'customer_id': customer,
       'type': a.payload['type'],
-      'description': '$tag ${a.payload['description']}${ref == null ? '' : ' (commande $ref)'}',
+      'description':
+          '$tag ${a.payload['description']}${ref == null ? '' : ' (commande $ref)'}',
       if (order.isNotEmpty) 'order_id': order.first['id'],
       'created_at': a.createdAt.toUtc().toIso8601String(),
     });
@@ -170,11 +214,14 @@ class ApiClient {
   static Map<String, dynamic> _utcDates(Map<String, dynamic> p) => {
         ...p,
         for (final k in const ['at', 'createdAt', 'scannedAt'])
-          if (p[k] is String) k: DateTime.parse(p[k] as String).toUtc().toIso8601String(),
+          if (p[k] is String)
+            k: DateTime.parse(p[k] as String).toUtc().toIso8601String(),
       };
 
   static List<Map<String, dynamic>> _rows(dynamic data) =>
-      (data as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      (data as List<dynamic>)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
 
   /// Données de travail selon le rôle (RPC `my_workspace`). Null en démonstration.
   Future<Map<String, dynamic>?> fetchWorkspace() async {
@@ -210,9 +257,12 @@ class ApiClient {
   /// Lève [ApiException] avec un message lisible si le paiement est refusé.
   Future<String> createPayment(String clientRef) async {
     try {
-      final r = await backend!.invoke('create_payment', {'client_ref': clientRef});
+      final r =
+          await backend!.invoke('create_payment', {'client_ref': clientRef});
       final url = r['url'] as String?;
-      if (r['ok'] != true || url == null) throw ApiException((r['message'] as String?) ?? tr('Paiement indisponible', 'Payment unavailable'));
+      if (r['ok'] != true || url == null)
+        throw ApiException((r['message'] as String?) ??
+            tr('Paiement indisponible', 'Payment unavailable'));
       return url;
     } on BackendRefusal catch (e) {
       throw ApiException(e.message);
@@ -223,7 +273,9 @@ class ApiClient {
   /// Retourne null en démonstration : la liste locale reste la référence.
   Future<List<SiteOrder>?> fetchSiteOrders() async {
     if (isDemo) return null;
-    return _rows(await backend!.rpc('vendor_orders')).map(SiteOrder.fromServer).toList();
+    return _rows(await backend!.rpc('vendor_orders'))
+        .map(SiteOrder.fromServer)
+        .toList();
   }
 
   /// Marque des notifications du serveur comme lues (`srv-<id>`).

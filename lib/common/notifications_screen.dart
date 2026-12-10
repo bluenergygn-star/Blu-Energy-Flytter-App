@@ -23,6 +23,7 @@ import '../state/app_state.dart';
     NotifKind.orderClosed => (Icons.verified_outlined, green),
     NotifKind.orderCancelled => (Icons.cancel_outlined, red),
     NotifKind.orderFailed => (Icons.report_gmailerrorred_outlined, red),
+    NotifKind.paymentReceived => (Icons.payments_outlined, green),
     NotifKind.courseAssigned => (Icons.assignment_outlined, blue),
     NotifKind.courseCancelled => (Icons.assignment_late_outlined, red),
     NotifKind.courseDone => (Icons.task_alt, green),

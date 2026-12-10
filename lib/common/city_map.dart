@@ -1,146 +1,118 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/theme.dart';
 
-/// Carte stylisée de Conakry (sans service de cartographie payant en V1).
-/// Le suivi GPS temps réel n'est pas prévu en V1 (cahier des charges).
+/// OpenStreetMap basemap centered on Conakry.
+/// Standard OSM tiles are online-only; never prefetch or cache offline regions.
 class CityMap extends StatelessWidget {
-  const CityMap({super.key, this.route = false, this.markers = const [], this.height = 260});
+  const CityMap({super.key, this.route = false, this.markers = const [], this.height = 260, this.center = conakry});
   final bool route;
   final List<MapMarker> markers;
   final double height;
+  final LatLng center;
+
+  static const LatLng conakry = LatLng(9.5935, -13.6600);
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: LayoutBuilder(builder: (context, c) {
-        return Stack(children: [
-          Positioned.fill(child: CustomPaint(painter: _MapPainter(route: route))),
-          for (final m in markers)
-            Positioned(
-              left: m.x * c.maxWidth - 20,
-              top: m.y * c.maxHeight - 40,
-              child: GestureDetector(onTap: m.onTap, child: m.child ?? _pin(m.highlighted)),
-            ),
-        ]);
-      }),
-    );
-  }
-
-  Widget _pin(bool hi) => SizedBox(
-        width: 40,
-        height: 44,
-        child: Column(children: [
-          Container(
-            width: 36,
-            height: 28,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: hi ? Border.all(color: BE.blue, width: 1.6) : null,
-              boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3))],
-            ),
-            child: Icon(Icons.storefront, size: 18, color: hi ? BE.blue : BE.dark),
+  Widget build(BuildContext context) => SizedBox(
+        height: height,
+        child: FlutterMap(
+          options: MapOptions(
+            initialCenter: center,
+            initialZoom: 11.2,
+            minZoom: 10,
+            maxZoom: 18,
+            backgroundColor: const Color(0xFFE8EEF2),
           ),
-          Container(
-            width: 12,
-            height: 12,
-            margin: const EdgeInsets.only(top: 2),
-            decoration: BoxDecoration(
-                color: BE.blue, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-          ),
-        ]),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.blueenergy.blue_energy',
+              maxNativeZoom: 19,
+            ),
+            if (markers.any((m) => m.point != null))
+              MarkerLayer(
+                markers: [
+                  for (final marker in markers)
+                    if (marker.point case final point?)
+                      Marker(
+                        point: point,
+                        width: 48,
+                        height: 54,
+                        child: GestureDetector(
+                          onTap: marker.onTap,
+                          child: marker.child ?? _pin(marker.highlighted),
+                        ),
+                      ),
+                ],
+              ),
+            if (route)
+              const _RouteNotice(),
+            const _OsmAttribution(),
+          ],
+        ),
       );
+
+  Widget _pin(bool highlighted) => Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 38,
+          height: 34,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: highlighted ? BE.blue : Colors.white, width: highlighted ? 2 : 1),
+            boxShadow: BE.shadow,
+          ),
+          child: Icon(Icons.storefront_rounded, size: 19, color: highlighted ? BE.blue : BE.dark),
+        ),
+        Container(
+          width: 12,
+          height: 12,
+          margin: const EdgeInsets.only(top: 2),
+          decoration: BoxDecoration(color: BE.blue, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+        ),
+      ]);
 }
 
 class MapMarker {
+  const MapMarker(this.x, this.y, {this.point, this.highlighted = false, this.onTap, this.child});
+  // Kept for compatibility with existing callers; real OSM markers use [point].
   final double x;
   final double y;
+  final LatLng? point;
   final bool highlighted;
   final VoidCallback? onTap;
   final Widget? child;
-  const MapMarker(this.x, this.y, {this.highlighted = false, this.onTap, this.child});
 }
 
-class _MapPainter extends CustomPainter {
-  _MapPainter({required this.route});
-  final bool route;
-
+class _OsmAttribution extends StatelessWidget {
+  const _OsmAttribution();
   @override
-  void paint(Canvas canvas, Size s) {
-    canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFFEDF0F4));
+  Widget build(BuildContext context) => Positioned(
+        left: 8,
+        top: 8,
+        child: Material(
+          color: Colors.white.withAlpha(235),
+          borderRadius: BorderRadius.circular(6),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright')),
+              child: const Text('© OpenStreetMap contributors',
+                  style: TextStyle(fontSize: 10, color: BE.blue, decoration: TextDecoration.underline)),
+            ),
+          ),
+        ),
+      );
+}
 
-    // Quartiers : fines rues en damier, légèrement inclinées.
-    canvas.save();
-    canvas.clipRect(Offset.zero & s);
-    canvas.translate(s.width / 2, s.height / 2);
-    canvas.rotate(-.22);
-    final grid = Paint()
-      ..color = Colors.white.withAlpha(190)
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke;
-    final span = s.longestSide * 1.3;
-    for (var x = -span; x < span; x += 52) {
-      canvas.drawLine(Offset(x, -span), Offset(x, span), grid);
-    }
-    for (var y = -span; y < span; y += 64) {
-      canvas.drawLine(Offset(-span, y), Offset(span, y), grid);
-    }
-    canvas.restore();
-
-    // Parcs
-    final park = Paint()..color = const Color(0xFFDDEBDF);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(s.width * .62, s.height * .52, s.width * .26, s.height * .2), const Radius.circular(22)),
-        park);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(s.width * .06, s.height * .08, s.width * .16, s.height * .16), const Radius.circular(18)),
-        park);
-
-    // Océan et sa côte
-    final sea = Path()
-      ..moveTo(0, s.height * .72)
-      ..quadraticBezierTo(s.width * .25, s.height * .68, s.width * .32, s.height)
-      ..lineTo(0, s.height)
-      ..close();
-    canvas.drawPath(sea, Paint()..color = const Color(0xFFCFE0F5));
-    canvas.drawPath(
-        sea,
-        Paint()
-          ..color = const Color(0xFFB9D2F0)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2);
-
-    // Grands axes : liseré gris puis chaussée blanche.
-    void artery(Offset a, Offset b, double w) {
-      canvas.drawLine(
-          a, b, Paint()..color = const Color(0xFFD7DDE6)..strokeWidth = w + 3..strokeCap = StrokeCap.round);
-      canvas.drawLine(a, b, Paint()..color = Colors.white..strokeWidth = w..strokeCap = StrokeCap.round);
-    }
-
-    artery(Offset(0, s.height * .35), Offset(s.width, s.height * .15), 11);
-    artery(Offset(s.width * .1, s.height), Offset(s.width * .75, 0), 11);
-    artery(Offset(0, s.height * .55), Offset(s.width, s.height * .70), 6);
-    artery(Offset(s.width * .55, s.height), Offset(s.width * .95, s.height * .2), 6);
-    artery(Offset(s.width * .2, 0), Offset(s.width * .4, s.height * .6), 6);
-    if (route) {
-      final p = Path()
-        ..moveTo(s.width * .15, s.height * .85)
-        ..cubicTo(s.width * .4, s.height * .55, s.width * .55, s.height * .6, s.width * .78, s.height * .2);
-      canvas.drawPath(
-          p,
-          Paint()
-            ..color = BE.blue
-            ..strokeWidth = 5
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round);
-      canvas.drawCircle(Offset(s.width * .15, s.height * .85), 10, Paint()..color = Colors.white);
-      canvas.drawCircle(Offset(s.width * .15, s.height * .85), 7, Paint()..color = BE.blue);
-      canvas.drawCircle(Offset(s.width * .78, s.height * .2), 12, Paint()..color = BE.dark);
-    }
-  }
-
+/// Route coordinates arrive from dispatch later; avoid showing a fabricated route.
+class _RouteNotice extends StatelessWidget {
+  const _RouteNotice();
   @override
-  bool shouldRepaint(covariant _MapPainter old) => old.route != route;
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

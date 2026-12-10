@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "999494103824",
+    "project_id": "blu-energy-f8838",
+    "storage_bucket": "blu-energy-f8838.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:999494103824:android:6e619165e344d37b74ab95",
+        "android_client_info": {
+          "package_name": "com.blueenergy.blue_energy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBiRUI4ODjQJZLDsJGX6jmQGkkpyUbdrDc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

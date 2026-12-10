@@ -6,7 +6,7 @@ Une seule base pour l'application mobile (client, livreur, vendeur), WhatsApp, l
 
 ## 1. Créer le schéma
 
-> Le plus simple : coller **`installation_complete.sql`** dans le SQL Editor et lancer. Ce fichier contient les 9 migrations ci-dessous et peut être rejoué sans risque : sur une base vide il installe tout, sur une base déjà installée il garde les données et ajoute ce qui manque (aucune erreur « already exists »). Les 9 fichiers séparés servent seulement à la CLI Supabase.
+> Le plus simple : coller **`installation_complete.sql`** dans le SQL Editor et lancer. Ce fichier contient toutes les migrations ci-dessous et peut être rejoué sans risque : sur une base vide il installe tout, sur une base déjà installée il garde les données et ajoute ce qui manque (aucune erreur « already exists »). Les fichiers séparés servent à la CLI Supabase.
 
 Dans Supabase → **SQL Editor**, exécuter dans l'ordre (copier-coller le contenu de chaque fichier, puis **Run**) :
 
@@ -19,7 +19,8 @@ Dans Supabase → **SQL Editor**, exécuter dans l'ordre (copier-coller le conte
 7. `migrations/20261208000001_one_role_per_phone.sql` : un numéro de téléphone = une seule catégorie (client, livreur ou vendeur)
 8. `migrations/20261208000002_site_hours.sql` : heures d'ouverture des points de vente, réglées par le vendeur (statut Ouvert / Fermé automatique)
 9. `migrations/20261208000003_refill_history.sql` : historique des recharges du client (`my_orders` complet)
-10. `seed.sql` : données de démonstration (facultatif ; les heures sont recalées sur l'heure d'exécution)
+10. `migrations/20261210000001_client_profile_name.sql` : modification du nom par le client dans l'application
+11. `seed.sql` : données de démonstration (facultatif ; les heures sont recalées sur l'heure d'exécution)
 
 Avec la CLI Supabase, ces commandes font la même chose :
 
@@ -182,6 +183,6 @@ Le client paie sa commande Orange Money / MTN MoMo sur la page de paiement Chap 
    ```
 4. Le callback de Chap Chap Pay arrive sur `https://<projet>.supabase.co/functions/v1/ccp_webhook` (envoyé à chaque création, aucun réglage à faire dans leur portail si `callback_url` est laissé par défaut vide).
 
-À vérifier au premier essai en test (le fichier swagger reçu ne le précise pas) : l'en-tête qui porte la clé API sur les requêtes (`CCP-Api-Key` est utilisé) et l'algorithme de la signature (SHA-256 en hexadécimal ou base64 est accepté). Si la signature est refusée en test, `CCP_HMAC=off` la désactive le temps de comprendre : le webhook redemande de toute façon le statut à Chap Chap Pay avant de marquer la commande payée.
+À vérifier au premier essai en test (le fichier swagger reçu ne le précise pas) : l'en-tête qui porte la clé API sur les requêtes (`CCP-Api-Key` est utilisé) et l'algorithme de la signature (SHA-256 en hexadécimal ou base64 est accepté). La fonction webhook exige les deux secrets et rejette tout callback dont la signature HMAC ne correspond pas. Confirmer auprès de Chap Chap Pay le format exact de la signature lors du premier paiement de test.
 
 Flux : commande envoyée → bouton « Payer » dans le suivi → `create_payment` → page Chap Chap Pay → callback `ccp_webhook` → `payment_apply` (commande payée, une seule ligne de caisse, notification) → l'application la voit payée au prochain rafraîchissement (30 s).

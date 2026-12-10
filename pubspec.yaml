@@ -27,6 +27,10 @@ dependencies:
   supabase_flutter: ^2.18.4
   flutter_secure_storage: ^11.2.0
   url_launcher: ^6.3.3
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:
@@ -51,7 +55,7 @@ flutter:
 # Icône affichée sur le téléphone (écran d'accueil, liste des applications)
 flutter_launcher_icons:
   android: "ic_launcher"
-  ios: false
+  ios: true
   image_path: "assets/icon/icon.png"
   min_sdk_android: 21
   adaptive_icon_background: "#0B4EBF"

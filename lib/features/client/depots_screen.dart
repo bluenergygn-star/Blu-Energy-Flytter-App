@@ -1,6 +1,6 @@
-import '../../core/animations.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../common/city_map.dart';
 import '../../core/format.dart';
@@ -84,17 +84,9 @@ class _DepotsScreenState extends State<DepotsScreen> {
           child: CityMap(
             height: double.infinity,
             markers: [
-              for (final d in depots) MapMarker(d.mapX, d.mapY, onTap: () => _open(d)),
-              const MapMarker(.45, .45,
-                  child: SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: Center(
-                          child: Pulse(
-                              child: CircleAvatar(
-                                  radius: 11,
-                                  backgroundColor: Colors.white,
-                                  child: CircleAvatar(radius: 7, backgroundColor: BE.blue)))))),
+              for (final d in depots)
+                if (d.latitude != null && d.longitude != null)
+                  MapMarker(d.mapX, d.mapY, point: LatLng(d.latitude!, d.longitude!), onTap: () => _open(d)),
             ],
           ),
         ),
