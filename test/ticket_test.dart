@@ -119,7 +119,7 @@ void main() {
       expect(t.number, 'BLU-0412');
       expect(t.info, contains(('Date', '06/12/2026 15:10')));
       expect(t.lines.map((l) => l.label), containsAll(['Poids constaté 12,5 kg', 'Vide repris BLU-12K-002210']));
-      expect(t.note, 'Reçu envoyé par WhatsApp');
+      expect(t.note, 'Livraison enregistrée');
     });
   });
 

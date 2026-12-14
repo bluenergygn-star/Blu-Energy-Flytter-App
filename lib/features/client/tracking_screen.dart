@@ -326,18 +326,9 @@ class _Tracking extends StatelessWidget {
                           subtitle: tr('Commande ${o.ref} · ${o.status.label.toLowerCase()}', 'Order ${o.ref} · ${o.status.label.toLowerCase()}'),
                           notice: tr('Discussion ouverte pendant la livraison. Votre numéro reste masqué.', 'Chat open during the delivery. Your number stays hidden.'),
                           initial: MockData.driverChat,
+                          thread: 'order:${o.ref}',
                           quickReplies: [tr('J\'arrive', 'On my way'), tr('Je ne suis pas là', 'I am not there'), tr('Signaler un problème', 'Report a problem')],
                         )))),
-            const SizedBox(width: 8),
-            Material(
-              color: BE.blue,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () => toast(context, tr('Appel masqué vers le livreur…', 'Masked call to the driver…')),
-                child: const SizedBox(width: 40, height: 40, child: Icon(Icons.call, color: Colors.white, size: 19)),
-              ),
-            ),
           ]),
         ),
       const SizedBox(height: 10),
@@ -349,7 +340,7 @@ class _Tracking extends StatelessWidget {
             Row(children: [
               Expanded(child: _Promise(Icons.monitor_weight_outlined, tr('Pesée de la bouteille', 'Bottle weighing'))),
               Expanded(child: _Promise(Icons.shield_outlined, tr('Contrôle du détendeur', 'Regulator check'))),
-              Expanded(child: _Promise(Icons.receipt_long_outlined, tr('Reçu par WhatsApp', 'Receipt by WhatsApp'))),
+              Expanded(child: _Promise(Icons.receipt_long_outlined, tr('Ticket dans l\'application', 'Receipt in the app'))),
             ]),
           ]),
         ),

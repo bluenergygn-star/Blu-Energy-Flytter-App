@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:blue_energy/data/backend.dart';
 
 /// Faux serveur : note les appels et répond avec les réponses données par fonction.
@@ -6,7 +8,7 @@ class FakeBackend implements Backend {
 
   final Map<String, dynamic> replies;
   final List<(String, Map<String, dynamic>?)> calls = [];
-  final List<String> otpPhones = [];
+  final List<String> otpEmails = [];
   final List<(String, Map<String, dynamic>)> inserts = [];
 
   /// Lignes rendues par [find], par table.
@@ -16,10 +18,10 @@ class FakeBackend implements Backend {
   bool signedIn = true;
 
   @override
-  Future<void> sendOtp(String phone) async => otpPhones.add(phone);
+  Future<void> sendOtp(String email) async => otpEmails.add(email);
 
   @override
-  Future<void> verifyOtp(String phone, String code) async => signedIn = true;
+  Future<void> verifyOtp(String email, String code) async => signedIn = true;
 
   @override
   Future<void> signOut() async => signedIn = false;
@@ -36,6 +38,16 @@ class FakeBackend implements Backend {
   Future<List<Map<String, dynamic>>> find(String table, String columns,
           {required String column, required String like}) async =>
       rows[table] ?? [];
+
+  final List<(String, String)> uploads = [];
+
+  @override
+  Future<String> upload(String bucket, String name, Uint8List bytes) async {
+    final reply = replies['upload'];
+    if (reply is Exception) throw reply;
+    uploads.add((bucket, name));
+    return 'compte/$name';
+  }
 
   @override
   Future<Map<String, dynamic>> invoke(String fn, Map<String, dynamic> body) async {

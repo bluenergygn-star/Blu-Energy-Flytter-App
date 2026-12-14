@@ -1,6 +1,6 @@
 # blue energy — application mobile (Flutter, Android et iOS)
 
-Une seule application pour les trois rôles. L'espace affiché dépend du rôle du compte, décidé par le serveur à la connexion (numéro de téléphone + code SMS, sans email ni mot de passe).
+Une seule application pour les trois rôles. L'espace affiché dépend du rôle du compte, décidé par le serveur à la connexion (adresse email + code à usage unique envoyé par email).
 
 | Espace | Écrans |
 |---|---|
@@ -24,9 +24,9 @@ Le script `setup` génère les dossiers Android et iOS manquants avec `flutter c
 
 Sans serveur configuré, l'application tourne avec les données des maquettes. Sur l'écran de connexion, trois boutons remplissent un compte de test :
 
-- **Client** : numéro commençant par 62 (Aïssatou Bah)
-- **Livreur** : numéro commençant par 66 (Mamadou Diallo)
-- **Vendeur** : numéro commençant par 65 (Saran Keïta, Relais Taouyah)
+- **Client** : `aissatou@demo.blue-energy.gn` (Aïssatou Bah)
+- **Livreur** : `mamadou@demo.blue-energy.gn` (Mamadou Diallo)
+- **Vendeur** : `saran@demo.blue-energy.gn` (Saran Keïta, Relais Taouyah)
 
 N'importe quel code à 4 chiffres est accepté. Sur émulateur sans caméra, chaque écran de scan propose « Saisir le numéro à la main » (ex. `BLU-12K-004812`, `BLU-06K-001377`, `BLU-12K-004901` pour le réassort).
 
@@ -46,7 +46,9 @@ Pour tester le hors ligne : **Profil → Simuler une coupure de réseau**, faire
 flutter run --dart-define-from-file=env.json
 ```
 
-`env.json` contient `SUPABASE_URL` et `SUPABASE_KEY` (clé publiable). Sans ces valeurs, l'application tourne en démonstration. La connexion se fait par SMS (code à 6 chiffres) : le fournisseur Phone doit être activé dans Supabase, voir `supabase/README.md`.
+`env.json` contient `SUPABASE_URL` et `SUPABASE_KEY` (clé publiable). Sans ces valeurs, l'application tourne en démonstration. `SUPPORT_PHONE` (facultatif, ex. `+224620000000`) est le numéro du service client : sans lui, les boutons d'appel ne sont pas affichés. La connexion se fait avec un code à 6 chiffres envoyé par email : activez le fournisseur Email dans Supabase Auth et configurez son modèle pour envoyer un code OTP. Chaque compte de l'application doit avoir une adresse email et un numéro de téléphone dans `profiles`; l'email sert à la connexion et le numéro reste utilisé par les fonctions métier. Voir `supabase/README.md`.
+
+Pour les comptes qui utilisaient déjà le SMS, faites rattacher leur adresse email vérifiée à leur utilisateur Auth existant avant de basculer l'application. Ajouter une adresse à `profiles.email` seule ne migre pas une ancienne identité Auth liée uniquement au téléphone.
 
 Fonctions de la base appelées par l'application (`lib/data/api_client.dart`) :
 

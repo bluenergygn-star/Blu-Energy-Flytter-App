@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import 'address_sheet.dart';
 
 /// Nouvelle commande : format, adresse, créneau, paiement.
 /// Hors ligne, la commande est préparée et envoyée à la reconnexion.
@@ -34,11 +35,6 @@ class _OrderScreenState extends State<OrderScreen> {
   PaymentMethod _pay = PaymentMethod.orangeMoney;
   bool _busy = false;
 
-  static const _addresses = [
-    ('Kipé · domicile', 'Près de la pharmacie Aïcha, portail vert'),
-    ('Taouyah · sœur', 'Après la mosquée, portail bleu'),
-  ];
-
   OrderType get _type => OrderType(
         item: _item,
         mode: _mode,
@@ -57,12 +53,19 @@ class _OrderScreenState extends State<OrderScreen> {
       toast(context, tr('Choisissez le point de vente où vous passerez', 'Choose the point of sale you will visit'), error: true);
       return;
     }
+    final addresses = app.addresses;
+    final a = _mode == OrderMode.delivery && _address < addresses.length ? addresses[_address] : null;
+    if (_mode == OrderMode.delivery && a == null) {
+      toast(context, tr('Ajoutez une adresse de livraison', 'Add a delivery address'), error: true);
+      return;
+    }
     setState(() => _busy = true);
-    final a = _addresses[_address];
     final o = await app.placeOrder(
       format: _format,
-      address: site?.name ?? a.$1,
-      landmark: site == null ? a.$2 : 'À retirer au point de vente',
+      address: site?.name ?? a!.label,
+      landmark: site == null ? a!.landmark : 'À retirer au point de vente',
+      lat: a?.lat,
+      lng: a?.lng,
       slot: _slot,
       payment: _pay,
       type: _type,
@@ -151,18 +154,45 @@ class _OrderScreenState extends State<OrderScreen> {
         ],
         if (_mode == OrderMode.delivery) ...[
           SectionTitle(tr('Adresse', 'Address')),
-          for (var i = 0; i < _addresses.length; i++)
+          for (final (i, a) in app.addresses.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: ChoicePill(
-                label: trv(_addresses[i].$1),
-                sub: trv(_addresses[i].$2),
-                selected: _address == i,
-                onTap: () => setState(() => _address = i),
-              ),
+              child: Row(children: [
+                Expanded(
+                  child: ChoicePill(
+                    label: trv(a.label),
+                    sub: a.hasPoint ? '${trv(a.landmark)} · GPS' : trv(a.landmark),
+                    selected: _address == i,
+                    onTap: () => setState(() => _address = i),
+                  ),
+                ),
+                // Les adresses d'exemple de la démonstration ne se suppriment pas.
+                if (!app.api.isDemo)
+                  IconButton(
+                    tooltip: tr('Supprimer l\'adresse', 'Delete the address'),
+                    onPressed: () {
+                      setState(() => _address = 0);
+                      app.removeAddress(i);
+                    },
+                    icon: const Icon(Icons.delete_outline, color: BE.muted),
+                  ),
+              ]),
             ),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final added = await showAddressSheet(context);
+              if (added && mounted) setState(() => _address = app.addresses.length - 1);
+            },
+            icon: const Icon(Icons.add_location_alt_outlined),
+            label: Text(tr('Ajouter une adresse', 'Add an address')),
+          ),
         ] else ...[
           SectionTitle(tr('Point de vente', 'Point of sale')),
+          if (app.depots.isEmpty)
+            Text(
+                tr('Connectez-vous à Internet pour charger les points de vente.',
+                    'Connect to the internet to load the sales points.'),
+                style: const TextStyle(color: BE.muted)),
           for (final d in app.depots)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),

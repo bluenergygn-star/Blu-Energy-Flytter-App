@@ -64,7 +64,7 @@ void main() {
       await tester.pump();
       expect(find.textContaining('Appelez-nous sans attendre'), findsOneWidget);
       expect(find.textContaining('technicien est prévenu'), findsNothing);
-      expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
+      expect(find.byIcon(Icons.photo_camera_outlined), findsOneWidget);
       await tester.tap(find.text('Envoyer le signalement'));
       await tester.pumpAndSettle();
       expect(s.queue.single.type, 'complaint');

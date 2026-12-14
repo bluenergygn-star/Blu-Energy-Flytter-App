@@ -6,7 +6,7 @@ import '../../common/profile_screen.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
-import '../../data/mock_data.dart';
+import '../../state/app_state.dart';
 import 'refills_screen.dart';
 import 'report_screen.dart';
 
@@ -16,9 +16,26 @@ class BottleScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const b = MockData.myBottle;
+    final app = AppScope.of(context);
+    final b = app.myBottle;
+    // Démonstration : historique d'exemple. Sinon : mes recharges livrées.
+    final history = app.api.isDemo
+        ? b?.history ?? const <String>[]
+        : [
+            for (final o in app.refillsDone.take(5))
+              '${o.type.what(o.format)}${o.weighed == null ? '' : ' · ${kg(o.weighed!)}'}|${o.createdAt.day.toString().padLeft(2, '0')}/${o.createdAt.month.toString().padLeft(2, '0')}/${o.createdAt.year}',
+          ];
+    final requalificationDue = b != null && _past(b.nextRequalification);
     return ProfileScreen(extra: [
       SectionTitle(tr('Ma bouteille', 'My bottle')),
+      if (b == null)
+        BeCard(
+          child: Text(
+              tr('Aucune bouteille rattachée à votre compte pour le moment. Elle apparaîtra après votre première livraison.',
+                  'No bottle is linked to your account yet. It will appear after your first delivery.'),
+              style: const TextStyle(color: BE.muted)),
+        )
+      else
       Rise(
         child: Backdrop(
           dark: true,
@@ -35,8 +52,14 @@ class BottleScreen extends StatelessWidget {
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    StatusChip(tr('Requalifiée', 'Requalified'), tone: ChipTone.green),
-                    const SizedBox(height: 6),
+                    if (b.requalified.isNotEmpty) ...[
+                      StatusChip(
+                          requalificationDue
+                              ? tr('À requalifier', 'Requalification due')
+                              : tr('Requalifiée', 'Requalified'),
+                          tone: requalificationDue ? ChipTone.orange : ChipTone.green),
+                      const SizedBox(height: 6),
+                    ],
                     Text(b.serial,
                         style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
                     Text(tr('Collerette QR vérifiée', 'QR collar verified'),
@@ -47,13 +70,21 @@ class BottleScreen extends StatelessWidget {
               const Divider(height: 28, color: Colors.white24),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
-                  child: _figure(tr('Dernier poids', 'Last weight'), kg(b.lastWeight),
-                      tr('pesée le ${b.lastWeightDate}', 'weighed on ${trv(b.lastWeightDate)}')),
+                  child: _figure(
+                      tr('Dernier poids', 'Last weight'),
+                      b.lastWeight == null ? '—' : kg(b.lastWeight!),
+                      b.lastWeightDate.isEmpty
+                          ? ''
+                          : tr('pesée le ${b.lastWeightDate}', 'weighed on ${trv(b.lastWeightDate)}')),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: _figure(tr('Requalification', 'Requalification'), b.requalified,
-                      tr('prochaine ${b.nextRequalification}', 'next ${b.nextRequalification}')),
+                  child: _figure(
+                      tr('Requalification', 'Requalification'),
+                      b.requalified.isEmpty ? '—' : b.requalified,
+                      b.nextRequalification.isEmpty
+                          ? ''
+                          : tr('prochaine ${b.nextRequalification}', 'next ${b.nextRequalification}')),
                 ),
               ]),
             ]),
@@ -78,7 +109,12 @@ class BottleScreen extends StatelessWidget {
             padding: const EdgeInsets.only(top: 6),
             child: Text(tr('Historique', 'History'), style: const TextStyle(color: BE.muted)),
           ),
-          for (final h in b.history) KeyValue(trv(h.split('|').first), trv(h.split('|').last)),
+          if (history.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(tr('Aucune recharge pour le moment', 'No refill yet'), style: const TextStyle(color: BE.muted)),
+            ),
+          for (final h in history) KeyValue(trv(h.split('|').first), trv(h.split('|').last)),
         ]),
       ),
       const SizedBox(height: 10),
@@ -109,6 +145,14 @@ class BottleScreen extends StatelessWidget {
       ),
     ]);
   }
+  /// [month] au format « MM/AAAA ».
+  static bool _past(String month) {
+    final p = month.split('/');
+    if (p.length != 2) return false;
+    final m = int.tryParse(p[0]), y = int.tryParse(p[1]);
+    return m != null && y != null && DateTime(y, m + 1).isBefore(DateTime.now());
+  }
+
   Widget _figure(String label, String value, String note) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: const TextStyle(color: Colors.white60, fontSize: 12)),

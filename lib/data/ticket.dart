@@ -212,7 +212,7 @@ class TicketData {
       ],
       total: c.amount,
       paymentLabel: c.payment.label,
-      note: c.status == 'failed' ? tr('Livraison non aboutie', 'Delivery not completed') : (c.receiptSent ? tr('Reçu envoyé par WhatsApp', 'Receipt sent by WhatsApp') : null),
+      note: c.status == 'failed' ? tr('Livraison non aboutie', 'Delivery not completed') : (c.receiptSent ? tr('Livraison enregistrée', 'Delivery recorded') : null),
       noteIsAlert: c.status == 'failed',
     );
   }

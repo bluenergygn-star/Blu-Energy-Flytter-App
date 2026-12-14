@@ -183,7 +183,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
             LengthLimitingTextInputFormatter(9),
           ],
           decoration: InputDecoration(
-              hintText: tr('Numéro du client (reçu SMS)', 'Customer number (SMS receipt)'), prefixText: '+224 '),
+              hintText: tr('Numéro du client', 'Customer number'), prefixText: '+224 '),
         ),
         const SizedBox(height: 18),
         BeCard(
@@ -270,12 +270,12 @@ class SaleRecordedScreen extends StatelessWidget {
           BeCard(
             padding: const EdgeInsets.all(12),
             child: Row(children: [
-              const Icon(Icons.sms_outlined, color: BE.blue),
+              const Icon(Icons.receipt_long_outlined, color: BE.blue),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(pending
-                    ? tr('Reçu SMS envoyé avec la synchronisation', 'SMS receipt sent with the sync')
-                    : tr('Reçu SMS envoyé au +224 ${sale.customerPhone}', 'SMS receipt sent to +224 ${sale.customerPhone}')),
+                    ? tr('Vente gardée sur le téléphone, envoyée à la synchronisation', 'Sale kept on the phone, sent at the next sync')
+                    : tr('Vente enregistrée pour le +224 ${sale.customerPhone}', 'Sale recorded for +224 ${sale.customerPhone}')),
               ),
             ]),
           ),

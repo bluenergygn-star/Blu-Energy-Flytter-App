@@ -262,6 +262,7 @@ class _EquipmentTab extends StatelessWidget {
             builder: (ctx) => ListView(shrinkWrap: true, children: [
               for (final e in app.equipment)
                 ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                   leading: Icon(equipmentIcon(e.icon)),
                   title: Text(trv(e.name)),
                   onTap: () => Navigator.pop(ctx, e),

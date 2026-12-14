@@ -50,6 +50,7 @@ class _ClientShellState extends State<ClientShell> {
       ChatScreen(
         embedded: true,
         isSupport: true,
+        thread: 'support',
         title: tr('Service client blue energy', 'blue energy customer service'),
         subtitle: tr('En ligne · répond en 5 min environ',
             'Online · replies in about 5 min'),

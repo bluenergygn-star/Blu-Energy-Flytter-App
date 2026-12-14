@@ -7,6 +7,9 @@
     <!-- Caméra : scan des QR de collerette -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- Point GPS de l'adresse de livraison, demandé seulement à l'ajout d'une adresse -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 
     <application
         android:label="blue energy"

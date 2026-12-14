@@ -25,7 +25,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>La caméra sert à scanner le QR de la collerette des bouteilles blue energy.</string>
+	<string>La caméra sert à scanner le QR de la collerette des bouteilles blue energy et à photographier un problème.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choisissez une photo à joindre à votre signalement.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Votre position sert à indiquer au livreur l'adresse de livraison.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

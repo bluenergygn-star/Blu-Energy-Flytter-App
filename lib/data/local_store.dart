@@ -23,6 +23,7 @@ class LocalStore {
   static const _kOrders = 'client_orders';
   static const _kSiteOrders = 'vendor_site_orders';
   static const _kSiteHours = 'site_hours';
+  static const _kSites = 'sites';
 
   // Session ------------------------------------------------------------
   UserSession? readSession() {
@@ -109,12 +110,38 @@ class LocalStore {
   Future<void> writeOrders(List<GasOrder> o) =>
       _writeList(_kOrders, o.map((x) => x.toJson()).toList());
 
+  // Adresses de livraison : une liste par numéro de téléphone
+  List<SavedAddress> readAddresses(String owner) => _readList('addresses_$owner', SavedAddress.fromJson);
+  Future<void> writeAddresses(String owner, List<SavedAddress> a) =>
+      _writeList('addresses_$owner', a.map((e) => e.toJson()).toList());
+
+  // Prix du matériel (publics), gardés pour le hors ligne
+  List<Map<String, dynamic>> readEquipmentPrices() => _readList('equipment_prices', (j) => j);
+  Future<void> writeEquipmentPrices(List<Map<String, dynamic>> p) => _writeList('equipment_prices', p);
+
   // Vendeur : commandes de clients rattachées au site
   List<SiteOrder> readSiteOrders() => _readList(_kSiteOrders, SiteOrder.fromJson);
   Future<void> writeSiteOrders(List<SiteOrder> o) =>
       _writeList(_kSiteOrders, o.map((x) => x.toJson()).toList());
 
   // Horaires d'ouverture réglés par les vendeurs : {idSite: [ouverture, fermeture]} en minutes
+  // Points de vente reçus du serveur (information publique, gardée hors ligne)
+  List<Depot> readSites() {
+    final raw = _prefs.getString(_kSites);
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map((e) => Depot.fromServer(e as Map<String, dynamic>))
+          .whereType<Depot>()
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> writeSites(List<Depot> sites) =>
+      _prefs.setString(_kSites, jsonEncode(sites.map((d) => d.toJson()).toList()));
+
   Map<String, List<int>> readSiteHours() {
     final raw = _prefs.getString(_kSiteHours);
     if (raw == null) return {};

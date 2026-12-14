@@ -11,8 +11,8 @@ import '../../state/app_state.dart';
 
 /// Profils de démonstration proposés quand l'application n'est pas reliée au serveur.
 class _DemoProfile {
-  const _DemoProfile(this.phone, this.role, this.name, this.hint, this.icon);
-  final String phone;
+  const _DemoProfile(this.email, this.role, this.name, this.hint, this.icon);
+  final String email;
   final String role;
   final String name;
   final String hint;
@@ -20,15 +20,15 @@ class _DemoProfile {
 }
 
 List<_DemoProfile> get _demoProfiles => [
-  _DemoProfile('622450000', tr('Client', 'Customer'), 'Aïssatou Bah', tr('Commander et suivre ma livraison', 'Order and track my delivery'),
+  _DemoProfile('aissatou@demo.blue-energy.gn', tr('Client', 'Customer'), 'Aïssatou Bah', tr('Commander et suivre ma livraison', 'Order and track my delivery'),
       Icons.shopping_bag_outlined),
-  _DemoProfile('661170000', tr('Livreur', 'Driver'), 'Mamadou Diallo', tr('Mes courses et mes livraisons', 'My runs and deliveries'),
+  _DemoProfile('mamadou@demo.blue-energy.gn', tr('Livreur', 'Driver'), 'Mamadou Diallo', tr('Mes courses et mes livraisons', 'My runs and deliveries'),
       Icons.local_shipping_outlined),
-  _DemoProfile('651230000', tr('Vendeur', 'Seller'), 'Saran Keïta · Relais Taouyah', tr('Ventes, stock et caisse', 'Sales, stock and cash'),
+  _DemoProfile('saran@demo.blue-energy.gn', tr('Vendeur', 'Seller'), 'Saran Keïta · Relais Taouyah', tr('Ventes, stock et caisse', 'Sales, stock and cash'),
       Icons.storefront_outlined),
 ];
 
-/// Connexion par numéro de téléphone et code SMS. Pas d'email, pas de mot de passe.
+/// Connexion par adresse email et code à usage unique.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -36,7 +36,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _phone = TextEditingController();
+  final _email = TextEditingController();
   final _code = TextEditingController();
   bool _codeSent = false;
   bool _busy = false;
@@ -44,33 +44,33 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    // Garde la sélection du profil de démonstration alignée sur le numéro saisi.
-    _phone.addListener(() => setState(() {}));
+    // Garde le profil de démonstration sélectionné aligné sur l'email saisi.
+    _email.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
-    _phone.dispose();
+    _email.dispose();
     _code.dispose();
     super.dispose();
   }
 
   Future<void> _continue() async {
     final app = AppScope.read(context);
-    final phone = _phone.text.replaceAll(' ', '');
-    if (phone.length < 9) {
-      toast(context, tr('Entrez votre numéro à 9 chiffres', 'Enter your 9-digit number'), error: true);
+    final email = _email.text.trim();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      toast(context, tr('Entrez une adresse email valide', 'Enter a valid email address'), error: true);
       return;
     }
     setState(() => _busy = true);
     try {
       if (!_codeSent) {
-        await app.requestOtp(phone);
+        await app.requestOtp(email);
         if (!mounted) return;
         setState(() => _codeSent = true);
-        toast(context, tr('Code envoyé par SMS au +224 $phone', 'Code sent by SMS to +224 $phone'));
+        toast(context, tr('Code envoyé par email à $email', 'Code sent by email to $email'));
       } else {
-        await app.verifyOtp(phone, _code.text);
+        await app.verifyOtp(email, _code.text);
       }
     } catch (e) {
       if (mounted) toast(context, e.toString(), error: true);
@@ -81,7 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _pick(_DemoProfile p) {
     setState(() {
-      _phone.text = p.phone;
+      _email.text = p.email;
       _codeSent = true;
       _code.text = '4827';
     });
@@ -92,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final app = AppScope.of(context);
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
     final selected = _demoProfiles
-        .where((p) => p.phone == _phone.text.replaceAll(' ', ''))
+        .where((p) => p.email == _email.text.trim().toLowerCase())
         .firstOrNull;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -134,7 +134,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(tr('Bienvenue', 'Welcome'), style: BeText.h1.copyWith(fontSize: 30)),
                         const SizedBox(height: 6),
-                        Text(tr('Connectez-vous avec votre numéro de téléphone', 'Sign in with your phone number'),
+                        Text(tr('Connectez-vous avec votre adresse email', 'Sign in with your email address'),
                             style: BeText.caption.copyWith(fontSize: 14.5)),
                         if (app.api.isDemo) ...[
                           const SizedBox(height: 22),
@@ -148,7 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           for (final p in _demoProfiles) ...[
                             _ProfileTile(
                               profile: p,
-                              selected: p.phone == selected?.phone,
+                              selected: p.email == selected?.email,
                               onTap: () => _pick(p),
                             ),
                             const SizedBox(height: 8),
@@ -156,42 +156,21 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                         SizedBox(height: app.api.isDemo ? 16 : 28),
                         _Field(
-                          label: tr('Numéro de téléphone', 'Phone number'),
-                          child: Row(children: [
-                            Container(
-                              height: 56,
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  border: Border.all(color: BE.border),
-                                  borderRadius: BorderRadius.circular(Rd.md)),
-                              child: const Row(children: [
-                                _GuineaFlag(),
-                                SizedBox(width: 8),
-                                Text('+224',
-                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                              ]),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: _phone,
-                                keyboardType: TextInputType.phone,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                  LengthLimitingTextInputFormatter(9),
-                                ],
-                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.2),
-                                decoration: const InputDecoration(hintText: '622 45 •• ••'),
-                              ),
-                            ),
-                          ]),
+                          label: tr('Adresse email', 'Email address'),
+                          child: TextField(
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            textInputAction: TextInputAction.next,
+                            autocorrect: false,
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                            decoration: const InputDecoration(hintText: 'nom@exemple.com'),
+                          ),
                         ),
                         if (_codeSent) ...[
                           const SizedBox(height: 16),
                           _Field(
-                            label: tr('Code reçu par SMS', 'Code received by SMS'),
+                            label: tr('Code reçu par email', 'Code received by email'),
                             child: _CodeBoxes(_code, length: app.api.codeLength),
                           ),
                         ],
@@ -212,12 +191,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         if (_codeSent && !_busy)
                           Center(
-                            child: TextButton(
+                              child: TextButton(
                               onPressed: () => setState(() {
                                 _codeSent = false;
                                 _code.clear();
                               }),
-                              child: Text(tr('Changer de numéro', 'Change number')),
+                              child: Text(tr('Changer d’adresse email', 'Change email address')),
                             ),
                           ),
                         const SizedBox(height: 10),
@@ -231,7 +210,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              tr('Un numéro de téléphone ouvre un seul espace : client, livreur ou vendeur', 'One phone number opens a single space: customer, driver or seller'),
+                              tr('Votre email ouvre l’espace associé à votre compte : client, livreur ou vendeur', 'Your email opens the space assigned to your account: customer, driver or seller'),
                               textAlign: TextAlign.center,
                               style: const TextStyle(color: BE.faint, fontSize: 12.5, height: 1.4),
                             ),
@@ -280,7 +259,7 @@ class _Brand extends StatelessWidget {
       ]);
 }
 
-/// Code SMS en cases ; un champ transparent posé dessus reçoit la saisie.
+/// Code email en cases ; un champ transparent posé dessus reçoit la saisie.
 class _CodeBoxes extends StatelessWidget {
   const _CodeBoxes(this.controller, {required this.length});
   final TextEditingController controller;
@@ -406,18 +385,4 @@ class _ProfileTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Drapeau de la Guinée (rouge, jaune, vert), dessiné pour ne pas dépendre des emojis.
-class _GuineaFlag extends StatelessWidget {
-  const _GuineaFlag();
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(3),
-        child: const Row(children: [
-          SizedBox(width: 7, height: 16, child: ColoredBox(color: Color(0xFFCE1126))),
-          SizedBox(width: 7, height: 16, child: ColoredBox(color: Color(0xFFFCD116))),
-          SizedBox(width: 7, height: 16, child: ColoredBox(color: Color(0xFF009460))),
-        ]),
-      );
 }

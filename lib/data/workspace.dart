@@ -27,9 +27,14 @@ String _since(Object? createdAt, DateTime now) {
   return '$years an${years > 1 ? 's' : ''}';
 }
 
-List<Course> coursesFromWorkspace(Map<String, dynamic> ws, {DateTime? now}) => [
+List<Course> coursesFromWorkspace(Map<String, dynamic> ws, {DateTime? now}) {
+  // `locations` : réponse de `driver_order_locations()`, jointe par l'application.
+  final points = {for (final p in _list(ws['locations'])) p['ref']: p};
+  return [
       for (final r in _list(ws['courses']))
         Course(
+          lat: (points[r['ref']]?['lat'] as num?)?.toDouble(),
+          lng: (points[r['ref']]?['lng'] as num?)?.toDouble(),
           ref: r['ref'] as String,
           clientName: (r['client'] as String?) ?? '+${r['phone']}',
           clientSince: _since(r['client_since'], now ?? DateTime.now()),
@@ -49,6 +54,7 @@ List<Course> coursesFromWorkspace(Map<String, dynamic> ws, {DateTime? now}) => [
           type: OrderType.fromServer(r),
         ),
     ];
+}
 
 SiteStock stockFromWorkspace(Map<String, dynamic> ws) {
   final stock = (ws['stock'] as Map?) ?? const {};

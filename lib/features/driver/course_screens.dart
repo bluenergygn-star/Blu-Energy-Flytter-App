@@ -1,4 +1,5 @@
 import '../../core/animations.dart';
+import '../../core/contact.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -51,7 +52,7 @@ class CourseDetailScreen extends StatelessWidget {
           child: Text(tr('Motif d\'échec', 'Reason for failure'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
         ),
         for (final r in ['Client absent', 'Adresse introuvable', 'Client injoignable', 'Refus du client', 'Autre'])
-          ListTile(title: Text(trv(r)), onTap: () => Navigator.pop(ctx, r)),
+          ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 24), title: Text(trv(r)), onTap: () => Navigator.pop(ctx, r)),
       ]),
     );
     if (reason == null || !context.mounted) return;
@@ -138,18 +139,9 @@ class CourseDetailScreen extends StatelessWidget {
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => ChatScreen(
                             title: c.clientName,
+                            thread: 'order:${c.ref}',
                             subtitle: tr('Commande ${c.ref} · numéros masqués', 'Order ${c.ref} · numbers hidden'),
                             initial: MockData.driverChat.map((m) => ChatMessage(m.text, mine: !m.mine, time: m.time)).toList())))),
-                const SizedBox(width: 8),
-                Material(
-                  color: BE.blue,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => toast(context, tr('Appel masqué vers ${c.clientName}…', 'Masked call to ${c.clientName}…')),
-                    child: const SizedBox(width: 40, height: 40, child: Icon(Icons.call, color: Colors.white, size: 19)),
-                  ),
-                ),
               ]),
               const SizedBox(height: 12),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -157,6 +149,15 @@ class CourseDetailScreen extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(child: Text('${c.area} · ${trv(c.landmark)}')),
               ]),
+              if (c.lat != null && c.lng != null && !done)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => openDirections(context, c.lat!, c.lng!),
+                    icon: const Icon(Icons.directions_outlined, size: 18),
+                    label: Text(tr('Itinéraire', 'Directions')),
+                  ),
+                ),
               if (c.note.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Container(
@@ -186,12 +187,14 @@ class CourseDetailScreen extends StatelessWidget {
               const SizedBox(height: 14),
               if (!done)
                 Row(children: [
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(100, 50)),
-                    onPressed: () => toast(context, tr('Appel du dispatch…', 'Calling dispatch…')),
-                    child: Text(tr('Dispatch', 'Dispatch')),
-                  ),
-                  const SizedBox(width: 10),
+                  if (canCallSupport) ...[
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(100, 50)),
+                      onPressed: () => callSupport(context),
+                      child: Text(tr('Dispatch', 'Dispatch')),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
                     child: c.type.isEquipment
                         ? FilledButton(
@@ -522,7 +525,7 @@ class _DeliveryFlowScreenState extends State<DeliveryFlowScreen> {
       const SizedBox(height: 12),
       Center(child: Text(tr('Livraison terminée', 'Delivery complete'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500))),
       const SizedBox(height: 4),
-      Text(tr('Reçu envoyé par WhatsApp à ${hhmm(DateTime.now())}, avec ${kg(c.weight ?? 0)} et la référence ${c.bottleCode ?? ''}.', 'Receipt sent by WhatsApp at ${hhmm(DateTime.now())}, with ${kg(c.weight ?? 0)} and reference ${c.bottleCode ?? ''}.'),
+      Text(tr('Livraison enregistrée à ${hhmm(DateTime.now())}, avec ${kg(c.weight ?? 0)} et la référence ${c.bottleCode ?? ''}.', 'Delivery recorded at ${hhmm(DateTime.now())}, with ${kg(c.weight ?? 0)} and reference ${c.bottleCode ?? ''}.'),
           textAlign: TextAlign.center, style: const TextStyle(color: BE.muted)),
       const SizedBox(height: 18),
       Text(tr('Reprendre la bouteille vide · étape 7', 'Collect the empty bottle · step 7'), style: const TextStyle(color: BE.muted)),

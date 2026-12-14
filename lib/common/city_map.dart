@@ -92,8 +92,8 @@ class _OsmAttribution extends StatelessWidget {
   const _OsmAttribution();
   @override
   Widget build(BuildContext context) => Positioned(
-        left: 8,
-        top: 8,
+        right: 8, // le bouton retour occupe la gauche
+        top: 8 + MediaQuery.paddingOf(context).top, // sous la barre d'état en plein écran
         child: Material(
           color: Colors.white.withAlpha(235),
           borderRadius: BorderRadius.circular(6),

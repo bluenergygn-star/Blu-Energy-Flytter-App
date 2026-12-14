@@ -33,7 +33,7 @@ class HomeScreen extends StatelessWidget {
     if (s == null) return const SizedBox.shrink();
     final active = app.activeOrder;
     final depots = [...app.depots]
-      ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+      ..sort(Depot.byDistance);
     final every = app.refillEveryDays, last = app.lastRefill;
     final level = every == null || last == null
         ? null
@@ -299,12 +299,12 @@ class HomeScreen extends StatelessWidget {
                   ]),
             ),
           ),
-          Padding(
+          if (depots.isNotEmpty) Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SectionTitle(tr('Près de vous', 'Near you'),
                 action: tr('Voir tout', 'See all'), onAction: onDepots),
           ),
-          SizedBox(
+          if (depots.isNotEmpty) SizedBox(
             height: 172,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),

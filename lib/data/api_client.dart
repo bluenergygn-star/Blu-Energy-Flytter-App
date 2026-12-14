@@ -1,5 +1,6 @@
 import '../core/i18n.dart';
 import 'dart:async';
+import 'dart:convert';
 
 import 'backend.dart';
 import 'models.dart';
@@ -17,23 +18,20 @@ class ApiClient {
 
   bool get isDemo => backend == null;
 
-  /// Longueur du code SMS : Supabase envoie 6 chiffres.
+  /// Longueur du code email : Supabase envoie 6 chiffres.
   int get codeLength => isDemo ? 4 : 6;
 
   /// Une connexion enregistrée sur le téléphone est-elle encore valable ?
   bool get signedIn => backend?.signedIn ?? true;
 
-  static String _international(String phone) =>
-      '+224${phone.replaceAll(' ', '')}';
-
-  /// Envoie le code SMS de connexion.
-  Future<void> requestOtp(String phone) async {
+  /// Envoie le code email de connexion.
+  Future<void> requestOtp(String email) async {
     if (isDemo) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
     }
     try {
-      await backend!.sendOtp(_international(phone));
+      await backend!.sendOtp(email.trim().toLowerCase());
     } catch (_) {
       throw ApiException(
           tr('Envoi du code impossible', 'Could not send the code'));
@@ -41,20 +39,20 @@ class ApiClient {
   }
 
   /// Vérifie le code. C'est le serveur qui décide du rôle du compte.
-  Future<UserSession> verifyOtp(String phone, String code) async {
+  Future<UserSession> verifyOtp(String email, String code) async {
     if (isDemo) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
       if (code.length != codeLength)
         throw ApiException(tr('Code incorrect', 'Wrong code'));
-      return _demoAccount(phone);
+      return _demoAccount(email);
     }
     try {
-      await backend!.verifyOtp(_international(phone), code);
+      await backend!.verifyOtp(email.trim().toLowerCase(), code);
     } catch (_) {
       throw ApiException(tr('Code incorrect', 'Wrong code'));
     }
     try {
-      return await _session(phone);
+      return await _session();
     } catch (e) {
       // Compte refusé ou profil illisible : on ne garde pas de connexion à moitié ouverte.
       await signOut();
@@ -63,7 +61,7 @@ class ApiClient {
     }
   }
 
-  Future<UserSession> _session(String phone) async {
+  Future<UserSession> _session() async {
     final ws = await fetchWorkspace();
     final profile = ws?['profile'] as Map?;
     // Un numéro = une seule catégorie, décidée par le serveur. Le personnel du dashboard
@@ -71,9 +69,9 @@ class ApiClient {
     final role = roleFromServer(profile?['role']);
     if (role == null) {
       throw ApiException(tr(
-          'Ce numéro n\'a pas d\'espace dans l\'application. '
+          'Cette adresse n\'a pas d\'espace dans l\'application. '
               'Contactez blue energy.',
-          'This number has no space in the app. Contact blue energy.'));
+          'This email has no space in the app. Contact blue energy.'));
     }
     final siteCode = (ws?['site'] as Map?)?['code'] as String?;
     if (role == Role.vendor && siteCode == null) {
@@ -82,8 +80,14 @@ class ApiClient {
               'Contactez blue energy.',
           'This seller account is not attached to any point of sale. Contact blue energy.'));
     }
+    final phone = (profile?['phone'] as String?)?.replaceAll(RegExp(r'[^0-9]'), '');
+    if (phone == null || phone.length < 9) {
+      throw ApiException(tr(
+          'Ce compte doit avoir un numéro de téléphone dans son profil. Contactez blue energy.',
+          'This account needs a phone number in its profile. Contact blue energy.'));
+    }
     return UserSession(
-      phone: phone,
+      phone: phone.length == 12 && phone.startsWith('224') ? phone.substring(3) : phone,
       name: (profile?['full_name'] as String?) ?? role.label,
       role: role,
       // Le vrai jeton reste dans le coffre sécurisé géré par Supabase.
@@ -104,15 +108,16 @@ class ApiClient {
   Future<void> registerPushDevice(
       String installationId, String platform) async {
     if (isDemo) return;
+    // Le serveur (push_devices.token) nomme ce paramètre p_token.
     await backend!.rpc('register_push_device',
-        {'p_installation_id': installationId, 'p_platform': platform});
+        {'p_token': installationId, 'p_platform': platform});
   }
 
   /// Retire l'installation Firebase du compte avant la déconnexion.
   Future<void> unregisterPushDevice(String installationId) async {
     if (isDemo) return;
     await backend!
-        .rpc('unregister_push_device', {'p_installation_id': installationId});
+        .rpc('unregister_push_device', {'p_token': installationId});
   }
 
   /// Updates the authenticated client's name in the profile and customer record.
@@ -122,29 +127,26 @@ class ApiClient {
         .rpc('update_client_profile_name', {'p_full_name': fullName.trim()});
   }
 
-  /// Comptes de démonstration :
-  ///  - numéro commençant par 66 → livreur (Mamadou Diallo)
-  ///  - numéro commençant par 65 → vendeur (Saran Keïta, Relais Taouyah)
-  ///  - autre numéro → client (Aïssatou Bah)
-  UserSession _demoAccount(String phone) {
-    final p = phone.replaceAll(' ', '');
-    if (p.startsWith('66')) {
+  /// Comptes de démonstration sélectionnés par leur adresse email.
+  UserSession _demoAccount(String email) {
+    final e = email.trim().toLowerCase();
+    if (e == 'mamadou@demo.blue-energy.gn') {
       return UserSession(
-          phone: phone,
+          phone: '661170000',
           name: 'Mamadou Diallo',
           role: Role.driver,
           token: 'demo');
     }
-    if (p.startsWith('65')) {
+    if (e == 'saran@demo.blue-energy.gn') {
       return UserSession(
-          phone: phone,
+          phone: '651230000',
           name: 'Saran Keïta',
           role: Role.vendor,
           token: 'demo',
           siteId: 'taouyah');
     }
     return UserSession(
-        phone: phone, name: 'Aïssatou Bah', role: Role.client, token: 'demo');
+        phone: '622450000', name: 'Aïssatou Bah', role: Role.client, token: 'demo');
   }
 
   /// Envoie une action de la file hors ligne.
@@ -177,6 +179,17 @@ class ApiClient {
           tr('Refusée par le dashboard', 'Rejected by the dashboard');
     }
     if (result is Map) action.serverRef = result['ref'] as String?;
+    if (action.type == 'order' && p['lat'] != null && p['lng'] != null) {
+      try {
+        await server.rpc('set_order_location',
+            {'p_client_ref': action.id, 'p_lat': p['lat'], 'p_lng': p['lng']});
+      } on BackendRefusal {
+        // La commande est enregistrée ; seul le point GPS est refusé.
+      } catch (e) {
+        // Fonction pas encore installée sur le serveur : la commande ne doit pas rester bloquée.
+        if (!'$e'.contains('PGRST202')) rethrow;
+      }
+    }
     return null;
   }
 
@@ -195,6 +208,19 @@ class ApiClient {
     final already = await server.find('complaints', 'id',
         column: 'description', like: '$tag%');
     if (already.isNotEmpty) return null;
+    String? photo;
+    final image = a.payload['photo'] as String?;
+    if (image != null) {
+      try {
+        photo = await server.upload('complaint-photos', '${a.id}.jpg', base64Decode(image));
+      } on BackendRefusal {
+        a.payload['photoSkipped'] = true;
+      } catch (_) {
+        // Une fuite de gaz n'attend pas sa photo.
+        if (a.payload['type'] != 'fuite') rethrow;
+        a.payload['photoSkipped'] = true;
+      }
+    }
     final ref = a.payload['ref'] as String?;
     final order = ref == null
         ? const <Map<String, dynamic>>[]
@@ -205,6 +231,7 @@ class ApiClient {
       'description':
           '$tag ${a.payload['description']}${ref == null ? '' : ' (commande $ref)'}',
       if (order.isNotEmpty) 'order_id': order.first['id'],
+      if (photo != null) 'photo_url': photo,
       'created_at': a.createdAt.toUtc().toIso8601String(),
     });
     return null;
@@ -228,6 +255,28 @@ class ApiClient {
     if (isDemo) return null;
     final data = await backend!.rpc('my_workspace');
     return data is Map ? Map<String, dynamic>.from(data) : null;
+  }
+
+  /// Points GPS des courses du livreur. Null si le serveur ne les fournit pas (encore).
+  Future<List<Map<String, dynamic>>?> fetchOrderLocations() => _optional('driver_order_locations');
+
+  /// Prix du matériel. Null en démonstration ou si le serveur ne les fournit pas (encore).
+  Future<List<Map<String, dynamic>>?> fetchEquipmentPrices() => _optional('catalog_prices');
+
+  Future<List<Map<String, dynamic>>?> _optional(String fn) async {
+    if (isDemo) return null;
+    try {
+      final data = await backend!.rpc(fn);
+      return data is List ? _rows(data) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// État du téléphone (en ligne, envois en attente), affiché au dashboard.
+  Future<void> heartbeat({required int pending}) async {
+    if (isDemo) return;
+    await backend!.rpc('device_heartbeat', {'p_online': true, 'p_pending': pending});
   }
 
   /// Points de vente avec leurs horaires et leur statut (RPC `public_sites`, sans connexion).
@@ -276,6 +325,35 @@ class ApiClient {
     return _rows(await backend!.rpc('vendor_orders'))
         .map(SiteOrder.fromServer)
         .toList();
+  }
+
+  /// Messages d'une discussion (RPC `chat_messages`) : `support` ou `order:<référence>`.
+  /// Null en démonstration : la discussion reste locale.
+  Future<List<ChatMessage>?> fetchChat(String thread) async {
+    if (isDemo) return null;
+    return _rows(await backend!.rpc('chat_messages', {'p_key': thread})).map((m) {
+      final at = DateTime.tryParse('${m['created_at']}')?.toLocal();
+      return ChatMessage(
+        (m['body'] as String?) ?? '',
+        mine: m['mine'] == true,
+        time: at == null
+            ? ''
+            : '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
+        author: m['mine'] == true ? null : m['author'] as String?,
+      );
+    }).toList();
+  }
+
+  /// Envoie un message (RPC `chat_send`). [clientId] évite un doublon si l'envoi est répété.
+  /// Lève une exception en cas d'échec : le message n'est pas parti.
+  Future<void> sendChat(String thread, String text, String clientId) async {
+    if (isDemo) return;
+    try {
+      await backend!.rpc('chat_send',
+          {'p_key': thread, 'p_body': text, 'p_client_id': clientId});
+    } on BackendRefusal catch (e) {
+      throw ApiException(e.message);
+    }
   }
 
   /// Marque des notifications du serveur comme lues (`srv-<id>`).

@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -17,7 +20,42 @@ class ReportScreen extends StatefulWidget {
 class _ReportScreenState extends State<ReportScreen> {
   String? _type;
   final _text = TextEditingController();
-  bool _photo = false;
+  /// Photo en base64, réduite pour passer sur un réseau lent.
+  String? _photo;
+
+  Future<void> _pickPhoto() async {
+    if (_photo != null) {
+      setState(() => _photo = null);
+      return;
+    }
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24), leading: const Icon(Icons.photo_camera_outlined),
+            title: Text(tr('Prendre une photo', 'Take a photo')),
+            onTap: () => Navigator.pop(sheet, ImageSource.camera),
+          ),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24), leading: const Icon(Icons.photo_library_outlined),
+            title: Text(tr('Choisir dans la galerie', 'Choose from gallery')),
+            onTap: () => Navigator.pop(sheet, ImageSource.gallery),
+          ),
+        ]),
+      ),
+    );
+    if (source == null) return;
+    try {
+      final file = await ImagePicker().pickImage(source: source, maxWidth: 1280, maxHeight: 1280, imageQuality: 70);
+      if (file == null) return;
+      final data = base64Encode(await file.readAsBytes());
+      if (mounted) setState(() => _photo = data);
+    } catch (_) {
+      if (mounted) toast(context, tr('Impossible d\'ajouter la photo', 'Could not add the photo'), error: true);
+    }
+  }
 
   static const _types = [
     ('poids', 'Poids incorrect', Icons.monitor_weight_outlined, false),
@@ -102,15 +140,18 @@ class _ReportScreenState extends State<ReportScreen> {
           decoration: InputDecoration(hintText: tr('Décrivez ce qui ne va pas', 'Describe what is wrong')),
         ),
         const SizedBox(height: 10),
-        // La photo n'est pas encore envoyée au serveur : proposée en démonstration seulement.
-        if (app.api.isDemo) BeCard(
-          onTap: () => setState(() => _photo = !_photo),
+        BeCard(
+          onTap: _pickPhoto,
           padding: const EdgeInsets.all(12),
           child: Row(children: [
-            Icon(_photo ? Icons.check_circle : Icons.photo_camera_outlined, color: _photo ? BE.green : BE.blue),
+            Icon(_photo != null ? Icons.check_circle : Icons.photo_camera_outlined,
+                color: _photo != null ? BE.green : BE.blue),
             const SizedBox(width: 10),
             Expanded(
-                child: Text(_photo ? tr('Photo ajoutée', 'Photo added') : tr('Ajoutez une photo de la bouteille ou de la collerette', 'Add a photo of the bottle or the seal collar'),
+                child: Text(
+                    _photo != null
+                        ? tr('Photo ajoutée · toucher pour retirer', 'Photo added · tap to remove')
+                        : tr('Ajoutez une photo de la bouteille ou de la collerette', 'Add a photo of the bottle or the seal collar'),
                     style: const TextStyle(color: BE.muted))),
           ]),
         ),
@@ -122,7 +163,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   final label = _types.firstWhere((t) => t.$1 == _type).$2;
                   final details = _text.text.trim();
                   app.reportProblem(
-                      type: _type!, description: details.isEmpty ? label : '$label : $details', order: o);
+                      type: _type!, description: details.isEmpty ? label : '$label : $details', order: o, photo: _photo);
                   toast(
                       context,
                       app.online

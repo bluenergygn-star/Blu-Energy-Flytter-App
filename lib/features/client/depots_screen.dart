@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../common/city_map.dart';
+import '../../core/contact.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -34,7 +35,7 @@ class _DepotsScreenState extends State<DepotsScreen> {
         .where((d) => !_openOnly || d.open)
         .where((d) => !_kg12Only || d.stock12 > 0)
         .toList()
-      ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+      ..sort(Depot.byDistance);
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -74,7 +75,21 @@ class _DepotsScreenState extends State<DepotsScreen> {
               ),
           ]),
         ),
-        Expanded(child: _list ? _table(depots) : _map(depots)),
+        if (app.depots.isEmpty)
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(
+                    tr('La liste des points de vente apparaîtra dès que le téléphone sera connecté.',
+                        'The list of sales points will appear as soon as the phone is connected.'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: BE.muted)),
+              ),
+            ),
+          )
+        else
+          Expanded(child: _list ? _table(depots) : _map(depots)),
       ]),
     );
   }
@@ -151,8 +166,9 @@ class _DepotsScreenState extends State<DepotsScreen> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(d.name, style: const TextStyle(fontWeight: FontWeight.w500)),
-                    Text('${dec(d.distanceKm.toStringAsFixed(1))} km',
-                        style: const TextStyle(color: BE.muted, fontSize: 12)),
+                    if (d.distanceKm case final km?)
+                      Text('${dec(km.toStringAsFixed(1))} km',
+                          style: const TextStyle(color: BE.muted, fontSize: 12)),
                   ]),
                 ),
                 SizedBox(width: 46, child: _stockCell(d.stock6)),
@@ -224,7 +240,13 @@ class DepotCard extends StatelessWidget {
                 Row(children: [
                   const Icon(Icons.near_me_outlined, size: 13, color: BE.muted),
                   const SizedBox(width: 4),
-                  Text('${dec(d.distanceKm.toStringAsFixed(1))} km', style: BeText.caption),
+                  Expanded(
+                    child: Text(
+                        d.distanceKm == null ? trv(d.address) : '${dec(d.distanceKm!.toStringAsFixed(1))} km',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BeText.caption),
+                  ),
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [
@@ -265,7 +287,11 @@ class DepotDetailScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Text(d.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
-        Text('${trv(d.address)} · ${dec(d.distanceKm.toStringAsFixed(1))} km',
+        Text(
+            [
+              if (d.address.isNotEmpty) trv(d.address),
+              if (d.distanceKm case final km?) '${dec(km.toStringAsFixed(1))} km',
+            ].join(' · '),
             style: const TextStyle(color: BE.muted)),
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
@@ -287,21 +313,23 @@ class DepotDetailScreen extends StatelessWidget {
         ]),
         const SizedBox(height: 18),
         Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () => toast(context, tr('Ouverture de l\'itinéraire…', 'Opening directions…')),
-              icon: const Icon(Icons.directions_outlined),
-              label: Text(tr('Itinéraire', 'Directions')),
+          if (d.latitude != null && d.longitude != null)
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => openDirections(context, d.latitude!, d.longitude!),
+                icon: const Icon(Icons.directions_outlined),
+                label: Text(tr('Itinéraire', 'Directions')),
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () => toast(context, tr('Appel du dépôt…', 'Calling the depot…')),
-              icon: const Icon(Icons.call_outlined),
-              label: Text(tr('Appeler', 'Call')),
+          if (d.latitude != null && canCallSupport) const SizedBox(width: 10),
+          if (canCallSupport)
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => callSupport(context),
+                icon: const Icon(Icons.call_outlined),
+                label: Text(tr('Appeler blue energy', 'Call blue energy')),
+              ),
             ),
-          ),
         ]),
         const SizedBox(height: 10),
         FilledButton(

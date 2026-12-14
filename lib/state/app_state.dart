@@ -2,6 +2,7 @@ import '../core/i18n.dart';
 import 'dart:async';
 import 'dart:math';
 
+import 'package:geolocator/geolocator.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 
@@ -61,8 +62,37 @@ class AppState extends ChangeNotifier {
   int get pendingCount => queue.length;
 
   // Données client ---------------------------------------------------
-  List<Depot> depots = List.of(MockData.depots);
+  // Avec le vrai serveur, la liste vient de lui (copie gardée pour le hors ligne).
+  late List<Depot> depots = _initialDepots();
+  Position? _position;
   List<GasOrder> orders = [];
+
+  /// Bouteille suivie du client ; null tant qu'aucune ne lui est rattachée.
+  late Bottle? myBottle = api.isDemo ? MockData.myBottle : null;
+
+  /// Adresses de livraison du client, gardées sur le téléphone.
+  List<SavedAddress> get addresses {
+    final owner = _owner;
+    if (owner == null) return const [];
+    final saved = store.readAddresses(owner);
+    return saved.isEmpty && api.isDemo ? MockData.addresses : saved;
+  }
+
+  Future<void> addAddress(SavedAddress a) async {
+    final owner = _owner;
+    if (owner == null) return;
+    await store.writeAddresses(owner, [...addresses, a]);
+    _applyDistances();
+    notifyListeners();
+  }
+
+  Future<void> removeAddress(int index) async {
+    final owner = _owner;
+    if (owner == null) return;
+    await store.writeAddresses(owner, [...addresses]..removeAt(index));
+    _applyDistances();
+    notifyListeners();
+  }
 
   // Données livreur ---------------------------------------------------
   // Avec le vrai serveur, rien ne part des données de démonstration.
@@ -73,6 +103,35 @@ class AppState extends ChangeNotifier {
   late List<Equipment> equipment = _initialEquipment();
   List<Sale> sales = [];
   late Restock? restock = api.isDemo ? MockData.vendorRestock() : null;
+
+  List<Depot> _initialDepots() =>
+      api.isDemo ? List.of(MockData.depots) : store.readSites();
+
+  /// Position du téléphone, seulement si le client l'a déjà autorisée : rien n'est demandé ici.
+  Future<void> _readPosition() async {
+    try {
+      final p = await Geolocator.checkPermission();
+      if (p == LocationPermission.whileInUse || p == LocationPermission.always) {
+        _position = await Geolocator.getLastKnownPosition() ?? _position;
+      }
+    } catch (_) {
+      // pas de service de localisation : on se contente des adresses
+    }
+  }
+
+  /// Distances réelles : depuis le téléphone, sinon depuis la première adresse avec un point GPS.
+  void _applyDistances() {
+    if (api.isDemo) return;
+    final a = addresses.where((x) => x.hasPoint).firstOrNull;
+    final lat = _position?.latitude ?? a?.lat, lng = _position?.longitude ?? a?.lng;
+    depots = [
+      for (final d in depots)
+        d.withDistance(
+            lat == null || lng == null || d.latitude == null || d.longitude == null
+                ? null
+                : Geolocator.distanceBetween(lat, lng, d.latitude!, d.longitude!) / 1000),
+    ];
+  }
 
   List<Course> _initialCourses() =>
       api.isDemo ? MockData.courses() : <Course>[];
@@ -123,6 +182,8 @@ class AppState extends ChangeNotifier {
       orders = MockData.pastRefills();
     }
     applyStoredHours();
+    _applyDistances();
+    applyEquipmentPrices(store.readEquipmentPrices());
     final cached = store.readWorkspace();
     if (!api.isDemo && session != null && cached != null)
       _applyWorkspace(cached, fromCache: true);
@@ -160,6 +221,7 @@ class AppState extends ChangeNotifier {
         refreshOrders();
         refreshSites();
         refreshWorkspace();
+        sendHeartbeat();
       }
     });
     // Nouvel essai régulier : le réseau peut revenir sans changer d'interface.
@@ -170,6 +232,7 @@ class AppState extends ChangeNotifier {
       refreshOrders();
       refreshSites();
       refreshWorkspace();
+      sendHeartbeat();
       _refreshOpenStatus();
     });
     notifyListeners();
@@ -179,19 +242,44 @@ class AppState extends ChangeNotifier {
     unawaited(refreshSiteOrders());
     unawaited(refreshOrders());
     unawaited(refreshWorkspace());
+    unawaited(refreshEquipmentPrices());
+    unawaited(sendHeartbeat());
+  }
+
+  /// Signale au dashboard que ce téléphone est en ligne, avec ses envois en attente.
+  Future<void> sendHeartbeat() async {
+    if (api.isDemo || session == null || !online) return;
+    try {
+      await api.heartbeat(pending: pendingCount);
+    } catch (_) {
+      // sans importance : nouvel essai au prochain passage
+    }
+  }
+
+  Future<void> refreshEquipmentPrices() async {
+    if (api.isDemo || session?.role != Role.client || !online) return;
+    final rows = await api.fetchEquipmentPrices();
+    if (rows == null) return;
+    applyEquipmentPrices(rows);
+    await store.writeEquipmentPrices(rows);
+    notifyListeners();
   }
 
   // Données de travail du serveur ----------------------------------------
   /// Courses du livreur ; stock, matériel et réassort du vendeur. Sans effet en démonstration.
   Future<void> refreshWorkspace() async {
     final role = session?.role;
-    if (api.isDemo || !online || (role != Role.driver && role != Role.vendor))
-      return;
+    if (api.isDemo || !online || role == null) return;
     final owner = _owner;
     try {
       final ws = await api.fetchWorkspace();
       // Déconnexion ou autre compte pendant l'appel : la réponse n'est plus la bonne.
       if (ws == null || owner != _owner) return;
+      if (role == Role.driver) {
+        final points = await api.fetchOrderLocations();
+        if (owner != _owner) return;
+        if (points != null) ws['locations'] = points;
+      }
       _applyWorkspace(ws);
       await store.writeWorkspace(ws);
       if (role == Role.vendor) {
@@ -205,7 +293,10 @@ class AppState extends ChangeNotifier {
   }
 
   void _applyWorkspace(Map<String, dynamic> ws, {bool fromCache = false}) {
-    if (session?.role == Role.driver) {
+    applyServerPrices(ws['prices']);
+    if (session?.role == Role.client) {
+      myBottle = Bottle.fromServer(ws['bottle']);
+    } else if (session?.role == Role.driver) {
       final previous = {for (final c in courses) c.ref: c};
       final fresh = coursesFromWorkspace(ws);
       // L'objet déjà affiché est gardé : ce que le livreur a commencé ou terminé sur ce
@@ -216,7 +307,10 @@ class AppState extends ChangeNotifier {
         final started = old.weight != null ||
             old.closedAt != null ||
             (old.status == 'inProgress' && old.bottleCode != null);
-        return started || old.status == next.status ? old : next;
+        if (!started && old.status != next.status) return next;
+        old.lat = next.lat ?? old.lat;
+        old.lng = next.lng ?? old.lng;
+        return old;
       }
 
       final merged = [
@@ -584,10 +678,10 @@ class AppState extends ChangeNotifier {
     await store.writeOnboardingDone(true);
   }
 
-  Future<void> requestOtp(String phone) => api.requestOtp(phone);
+  Future<void> requestOtp(String email) => api.requestOtp(email);
 
-  Future<void> verifyOtp(String phone, String code) async {
-    final s = await api.verifyOtp(phone, code);
+  Future<void> verifyOtp(String email, String code) async {
+    final s = await api.verifyOtp(email, code);
     if (!api.isDemo && store.dataOwner != s.phone) {
       // Un autre compte sur ce téléphone : rien de l'ancien ne doit apparaître.
       await store.clearAccountData();
@@ -674,7 +768,8 @@ class AppState extends ChangeNotifier {
     equipment = _initialEquipment();
     restock = api.isDemo ? MockData.vendorRestock() : null;
     courses = _initialCourses();
-    depots = List.of(MockData.depots);
+    depots = _initialDepots();
+    myBottle = api.isDemo ? MockData.myBottle : null;
   }
 
   /// Remet les données de démonstration à zéro.
@@ -767,6 +862,12 @@ class AppState extends ChangeNotifier {
 
   void _applySynced(PendingAction a, String? refusal) {
     final now = DateTime.now();
+    if (a.payload['photoSkipped'] == true) {
+      notify(
+          NotifKind.info,
+          tr('Photo non envoyée', 'Photo not sent'),
+          tr('Votre signalement est parti sans la photo.', 'Your report was sent without the photo.'));
+    }
     if (a.type == 'sale') {
       for (final s in sales) {
         if (s.id == a.id) {
@@ -884,6 +985,8 @@ class AppState extends ChangeNotifier {
     required PaymentMethod payment,
     OrderType type = const OrderType(),
     String? siteId,
+    double? lat,
+    double? lng,
   }) async {
     final ref = 'BLU-0${400 + orders.length + 12 + _rnd.nextInt(80)}';
     // En démonstration la référence suffit ; sur le serveur l'identifiant doit être unique.
@@ -916,7 +1019,8 @@ class AppState extends ChangeNotifier {
           ...o.toJson(),
           ...type.serverJson(),
           'site': o.siteId,
-          'phone': session?.phone
+          'phone': session?.phone,
+          if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
         },
         id: clientRef);
     return o;
@@ -1059,8 +1163,8 @@ class AppState extends ChangeNotifier {
         notify(
             NotifKind.orderClosed,
             tr('Merci !', 'Thank you!'),
-            tr('Livraison de ${o.ref} confirmée. Votre reçu vous est envoyé par WhatsApp.',
-                'Delivery of ${o.ref} confirmed. Your receipt is sent by WhatsApp.'),
+            tr('Livraison de ${o.ref} confirmée. Votre reçu est dans l\'application.',
+                'Delivery of ${o.ref} confirmed. Your receipt is in the app.'),
             ref: o.ref,
             silent: true);
       case OrderStatus.failed:
@@ -1106,12 +1210,20 @@ class AppState extends ChangeNotifier {
 
   /// Signalement d'un client (poids, fuite…). Gardé sur le téléphone tant que le réseau manque.
   /// [type] est la valeur du serveur ; une fuite ('fuite') est une urgence.
+  /// [photo] : image JPEG en base64, gardée avec le signalement jusqu'à son envoi.
   Future<void> reportProblem(
           {required String type,
           required String description,
-          GasOrder? order}) =>
-      _enqueue('complaint',
-          {'type': type, 'description': description, 'ref': order?.ref},
+          GasOrder? order,
+          String? photo}) =>
+      _enqueue(
+          'complaint',
+          {
+            'type': type,
+            'description': description,
+            'ref': order?.ref,
+            if (photo != null) 'photo': photo,
+          },
           urgent: type == 'fuite');
 
   /// Le client a scanné une autre bouteille que celle de sa commande : signalement au dashboard.
@@ -1269,8 +1381,8 @@ class AppState extends ChangeNotifier {
     notify(
         NotifKind.courseDone,
         tr('Course clôturée', 'Run closed'),
-        tr('${c.ref} · ${c.clientName}${c.weight == null ? '' : ' · ${kg(c.weight!)}'}. Reçu envoyé par WhatsApp.',
-            '${c.ref} · ${c.clientName}${c.weight == null ? '' : ' · ${kg(c.weight!)}'}. Receipt sent by WhatsApp.'),
+        tr('${c.ref} · ${c.clientName}${c.weight == null ? '' : ' · ${kg(c.weight!)}'}. Livraison enregistrée.',
+            '${c.ref} · ${c.clientName}${c.weight == null ? '' : ' · ${kg(c.weight!)}'}. Delivery recorded.'),
         ref: c.ref,
         silent: true);
     notifyListeners();
@@ -1296,8 +1408,8 @@ class AppState extends ChangeNotifier {
     notify(
         NotifKind.courseDone,
         tr('Livraison de matériel faite', 'Equipment delivery done'),
-        tr('${c.ref} · ${c.clientName} : ${c.type.what(c.format)} remis. Reçu envoyé par WhatsApp.',
-            '${c.ref} · ${c.clientName}: ${c.type.what(c.format)} handed over. Receipt sent by WhatsApp.'),
+        tr('${c.ref} · ${c.clientName} : ${c.type.what(c.format)} remis. Livraison enregistrée.',
+            '${c.ref} · ${c.clientName}: ${c.type.what(c.format)} handed over. Delivery recorded.'),
         ref: c.ref,
         silent: true);
     notifyListeners();
@@ -1364,6 +1476,7 @@ class AppState extends ChangeNotifier {
   /// sont identiques.
   Future<bool> setSiteHours(int opensMin, int closesMin) async {
     if (opensMin == closesMin) return false;
+    if (!depots.any((d) => d.id == siteId)) depots = [...depots, site];
     depots = [
       for (final d in depots)
         d.id == siteId
@@ -1393,24 +1506,20 @@ class AppState extends ChangeNotifier {
       final list = await api.fetchSites();
       if (list == null) return;
       final pendingMine = queue.any((a) => a.type == 'hours');
+      final known = {for (final d in depots) d.id: d};
       depots = [
-        for (final d in depots)
+        for (final j in list)
           () {
-            final j = list.where((x) => x['code'] == d.id).firstOrNull;
-            if (j == null) return d;
-            final o = Depot.parseClock(j['opens']),
-                c = Depot.parseClock(j['closes']);
-            final keepHours = pendingMine && d.id == siteId;
-            return d.copyWith(
-              opensMin: keepHours ? null : o,
-              closesMin: keepHours ? null : c,
-              forceClosed:
-                  j['is_open'] is bool ? !(j['is_open'] as bool) : null,
-              stock6: (j['full_6'] as num?)?.toInt(),
-              stock12: (j['full_12'] as num?)?.toInt(),
-            );
+            final old = known[j['code']];
+            final d = Depot.fromServer(j, known: old);
+            // Horaires réglés ici et pas encore envoyés : ils restent prioritaires.
+            if (d == null || old == null || !pendingMine || d.id != siteId) return d;
+            return d.copyWith(opensMin: old.opensMin, closesMin: old.closesMin);
           }(),
-      ];
+      ].whereType<Depot>().toList();
+      await store.writeSites(depots);
+      await _readPosition();
+      _applyDistances();
       _openSig = _openSignature();
       notifyListeners();
     } catch (_) {
@@ -1422,7 +1531,17 @@ class AppState extends ChangeNotifier {
   String get siteId => session?.siteId ?? 'taouyah';
 
   Depot get site =>
-      depots.firstWhere((d) => d.id == siteId, orElse: () => depots[1]);
+      depots.where((d) => d.id == siteId).firstOrNull ??
+      // Liste pas encore reçue (première ouverture hors ligne).
+      Depot(
+          id: siteId,
+          name: tr('Mon point de vente', 'My sales point'),
+          isRelay: false,
+          address: '',
+          stock6: 0,
+          stock12: 0,
+          opensMin: 7 * 60,
+          closesMin: 20 * 60);
 
   List<Sale> get salesToday {
     final now = DateTime.now();

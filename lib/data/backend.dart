@@ -1,15 +1,16 @@
+import 'dart:typed_data';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Le serveur vu par l'application : connexion par SMS et appel des fonctions de la base.
+/// Le serveur vu par l'application : connexion par email et appel des fonctions de la base.
 /// L'interface permet aux tests de remplacer Supabase.
 abstract class Backend {
   /// Une session Supabase valide est présente sur le téléphone.
   bool get signedIn;
 
-  /// [phone] au format international (+224…).
-  Future<void> sendOtp(String phone);
-  Future<void> verifyOtp(String phone, String code);
+  Future<void> sendOtp(String email);
+  Future<void> verifyOtp(String email, String code);
   Future<void> signOut();
 
   /// Appelle une fonction de la base. Lève [BackendRefusal] pour un refus définitif,
@@ -22,6 +23,10 @@ abstract class Backend {
 
   /// Ajoute une ligne. Mêmes exceptions que [rpc].
   Future<void> insert(String table, Map<String, dynamic> row);
+
+  /// Dépose une image JPEG dans le dossier du compte connecté et renvoie son chemin.
+  /// Mêmes exceptions que [rpc].
+  Future<String> upload(String bucket, String name, Uint8List bytes);
 
   /// Appelle une fonction Edge (ex. `create_payment`). Lève [BackendRefusal] si le serveur refuse.
   Future<Map<String, dynamic>> invoke(String fn, Map<String, dynamic> body);
@@ -59,11 +64,11 @@ class SupabaseBackend implements Backend {
   bool get signedIn => _client.auth.currentSession != null;
 
   @override
-  Future<void> sendOtp(String phone) => _client.auth.signInWithOtp(phone: phone);
+  Future<void> sendOtp(String email) => _client.auth.signInWithOtp(email: email);
 
   @override
-  Future<void> verifyOtp(String phone, String code) =>
-      _client.auth.verifyOTP(phone: phone, token: code, type: OtpType.sms);
+  Future<void> verifyOtp(String email, String code) =>
+      _client.auth.verifyOTP(email: email, token: code, type: OtpType.email);
 
   @override
   Future<void> signOut() => _client.auth.signOut();
@@ -80,6 +85,23 @@ class SupabaseBackend implements Backend {
   @override
   Future<void> insert(String table, Map<String, dynamic> row) =>
       _guard(() async => await _client.from(table).insert(row));
+
+  @override
+  Future<String> upload(String bucket, String name, Uint8List bytes) async {
+    final path = '${_client.auth.currentUser?.id}/$name';
+    try {
+      await _client.storage
+          .from(bucket)
+          .uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'image/jpeg'))
+          .timeout(const Duration(seconds: 30));
+    } on StorageException catch (e) {
+      final status = int.tryParse(e.statusCode ?? '') ?? 0;
+      if (status == 409) return path; // déjà déposée lors d'un essai précédent
+      if (status >= 400 && status < 500) throw BackendRefusal(e.message);
+      rethrow;
+    }
+    return path;
+  }
 
   @override
   Future<Map<String, dynamic>> invoke(String fn, Map<String, dynamic> body) async {

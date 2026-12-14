@@ -20,7 +20,11 @@ Dans Supabase → **SQL Editor**, exécuter dans l'ordre (copier-coller le conte
 8. `migrations/20261208000002_site_hours.sql` : heures d'ouverture des points de vente, réglées par le vendeur (statut Ouvert / Fermé automatique)
 9. `migrations/20261208000003_refill_history.sql` : historique des recharges du client (`my_orders` complet)
 10. `migrations/20261210000001_client_profile_name.sql` : modification du nom par le client dans l'application
-11. `seed.sql` : données de démonstration (facultatif ; les heures sont recalées sur l'heure d'exécution)
+11. `migrations/20261214000001_email_login_profiles.sql` : un email sans profil n'ouvre aucun espace (plus de client sans numéro) ; vue `v_accounts_missing_contact` des comptes sans email ou sans numéro
+12. `migrations/20261214000003_chat.sql` : discussion client ↔ service client / livreur (`chat_messages`, `chat_send`)
+13. `migrations/20261215000001_app_gaps.sql` : point GPS des commandes (`set_order_location`, `driver_order_locations`), prix du matériel (`catalog_prices`), espace privé `complaint-photos` pour les photos de signalement (`complaints.photo_url` = chemin du fichier)
+14. `migrations/20261215000002_sites_list.sql` : `public_sites` renvoie aussi le nom, le type, l'adresse et la position des points de vente
+15. `seed.sql` : données de démonstration (facultatif ; les heures sont recalées sur l'heure d'exécution)
 
 Avec la CLI Supabase, ces commandes font la même chose :
 
@@ -42,19 +46,15 @@ psql "<chaîne de connexion>" -f supabase/seed.sql   # facultatif
 
 Les autres comptes (vendeurs, livreurs, dispatch, agents, comptable) se créent ensuite depuis le dashboard.
 
-## 3. Activer la connexion par SMS (application mobile)
+## 3. Activer la connexion par email (application mobile)
 
-**Authentication → Sign In / Providers → Phone** : activer et choisir un fournisseur SMS (Twilio, MessageBird, Vonage…).
+**Authentication → Sign In / Providers → Email** : activer la connexion par email et configurer l'envoi d'un code OTP (modèle email avec `{{ .Token }}`). L'application demande ce code et vérifie son usage unique auprès de Supabase Auth.
 
-Pour tester sans SMS, ajouter des **numéros de test** dans les réglages Phone, au format `numéro=code`. Les numéros sont ceux des données de démonstration :
+Chaque compte de l'application doit avoir une adresse email unique dans `profiles.email` et conserver son numéro dans `profiles.phone`. Les adresses doivent être ajoutées par l'équipe avant que les utilisateurs puissent se connecter : un email inconnu n'obtient aucun espace (modèle de mise à jour : `ajouter_emails.sql`; `select * from v_accounts_missing_contact` doit être vide). Le rôle reste celui du profil serveur. Pour les comptes qui utilisaient déjà le SMS, rattachez leur adresse email vérifiée à leur utilisateur Supabase Auth actuel avant le déploiement : modifier `profiles.email` seul ne migre pas une identité Auth liée uniquement à un numéro de téléphone.
 
-| Rôle | Numéro (app) | Exemple de test |
-|---|---|---|
-| Vendeur · Saran Keïta, Relais Taouyah | 651 23 00 00 | `224651230000=123456` |
-| Livreur · Mamadou Diallo | 661 17 00 00 | `224661170000=123456` |
-| Cliente · Aïssatou Bah | 622 45 00 00 | `224622450000=123456` |
+Pour le développement, configurez un fournisseur SMTP dans Supabase afin que les codes arrivent dans les boîtes email de test. En mode démonstration local (sans `SUPABASE_URL`), les trois profils de test préremplissent `aissatou@demo.blue-energy.gn`, `mamadou@demo.blue-energy.gn` et `saran@demo.blue-energy.gn`; n'importe quel code à 4 chiffres est accepté.
 
-À la première connexion, le compte SMS est relié au profil créé depuis le dashboard (même numéro). Un numéro inconnu devient un compte client.
+À la première connexion, le compte Auth est relié au profil existant par son adresse email. Un email qui ne correspond pas à un profil d'application n'aura pas de rôle d'application; ajoutez les adresses autorisées aux profils avant le déploiement.
 
 ## Ce que contient la base
 
@@ -186,3 +186,36 @@ Le client paie sa commande Orange Money / MTN MoMo sur la page de paiement Chap 
 À vérifier au premier essai en test (le fichier swagger reçu ne le précise pas) : l'en-tête qui porte la clé API sur les requêtes (`CCP-Api-Key` est utilisé) et l'algorithme de la signature (SHA-256 en hexadécimal ou base64 est accepté). La fonction webhook exige les deux secrets et rejette tout callback dont la signature HMAC ne correspond pas. Confirmer auprès de Chap Chap Pay le format exact de la signature lors du premier paiement de test.
 
 Flux : commande envoyée → bouton « Payer » dans le suivi → `create_payment` → page Chap Chap Pay → callback `ccp_webhook` → `payment_apply` (commande payée, une seule ligne de caisse, notification) → l'application la voit payée au prochain rafraîchissement (30 s).
+
+## Notifications push (Firebase)
+
+Déjà en place sur la base : table `push_devices`, `register_push_device(p_token, p_platform, p_app_version)`, `unregister_push_device(p_token)` et le trigger `queue_blue_energy_push`, qui envoie l'`id` de chaque nouvelle notification à la fonction Edge `send_push` avec l'en-tête `x-push-secret` (secret du coffre `blue_energy_push_webhook_secret`).
+
+La fonction Edge `functions/send_push` relit la notification, trouve les appareils du destinataire et l'envoie par Firebase Cloud Messaging. Elle vérifie l'en-tête auprès du coffre via `push_webhook_secret_ok` (`functions/send_push/secret_check.sql`, à jouer une fois) : aucun secret à recopier.
+
+1. Jouer `functions/send_push/secret_check.sql` dans le SQL Editor.
+2. Secret Edge Functions `FIREBASE_SERVICE_ACCOUNT` : contenu JSON de la clé de compte de service (Firebase → Paramètres du projet → Comptes de service → Générer une clé, projet `blu-energy-f8838`).
+3. Déployer `send_push` **sans** vérification JWT (`supabase functions deploy send_push --no-verify-jwt`, ou l'éditeur du tableau de bord avec « Verify JWT » désactivé).
+
+À vérifier au premier essai : que l'identifiant d'installation envoyé par l'application est accepté comme `token` par FCM. Sinon (erreur 400 dans les journaux), l'application doit envoyer `FirebaseMessaging.getToken()`.
+
+## Discussion (chat)
+
+Deux fils dans `messages` : `support:<customer_id>` (client ↔ service client) et `order:<order_id>` (client ↔ livreur de la commande). L'application les appelle par une clé lisible (`support` ou `order:<référence>`) :
+
+| Fonction | Usage |
+|---|---|
+| `chat_messages(p_key)` | les 200 derniers messages du fil, `mine` = écrit par moi |
+| `chat_send(p_key, p_body, p_client_id)` | envoie un message (1 à 1000 caractères) ; `p_client_id` évite un doublon si l'envoi est répété |
+
+Seuls le client de la commande et son livreur (ou le client pour son fil support) y accèdent ; toute autre clé donne l'erreur `42501`. La migration resserre aussi la règle d'écriture de `messages` : avant, un utilisateur connecté pouvait écrire dans n'importe quel fil. L'autre participant reçoit une notification de type `message` (trigger existant). Le personnel répond depuis le dashboard en écrivant dans `messages` avec le fil `support:<customer_id>`. L'application relit le fil toutes les 5 secondes quand l'écran est ouvert ; en démonstration la discussion reste locale.
+
+### iOS
+
+Côté application, tout est prêt : droit `aps-environment` (`Runner.entitlements`), modes d'arrière-plan `remote-notification` (`Info.plist`), iOS 15 minimum. La fonction `send_push` envoie aussi la charge Apple (priorité 10, son). Il reste trois choses qui passent par les comptes Apple et Firebase :
+
+1. **Firebase** → Paramètres du projet → Vos applications → ajouter une application **iOS** avec l'identifiant `com.blueenergy.blueenergy`, `GoogleService-Info.plist` est déjà dans `ios/Runner/` et déclaré dans le projet Xcode (identifiant iOS `com.blueenergy.blueenergy` : Apple refuse le tiret bas de l'ancien `com.blueenergy.blue_energy`, qui reste celui d'Android).
+2. **Apple Developer** → Certificats, identifiants → Clés → créer une clé avec **Apple Push Notifications service (APNs)** et télécharger le `.p8` (une seule fois). Noter l'identifiant de la clé et l'identifiant d'équipe.
+3. **Firebase** → Paramètres du projet → Cloud Messaging → application iOS → **Clé d'authentification APNs** : envoyer le `.p8` avec son identifiant de clé et l'identifiant d'équipe.
+
+L'identifiant de l'application (`App ID`) doit avoir la capacité **Push Notifications** active chez Apple. Les notifications push ne fonctionnent pas dans le simulateur : essayer sur un vrai iPhone.

@@ -5,7 +5,7 @@
 //   1. la clé API envoyée dans CCP-Api-Key doit être la nôtre ;
 //   2. la signature HMAC (CCP-HMAC-Signature) du corps brut doit correspondre (clé d'encryptage) ;
 //   3. le statut n'est jamais pris dans le message : on le redemande à Chap Chap Pay.
-// Secrets : CCP_API_KEY, CCP_ENCRYPTION_KEY ; facultatifs : CCP_BASE_URL.
+// Secrets : CCP_API_KEY, CCP_ENCRYPTION_KEY (ou encrypt_KEY) ; facultatifs : CCP_BASE_URL.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const enc = new TextEncoder();
@@ -28,7 +28,7 @@ function sameText(a: string, b: string): boolean {
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('POST seulement', { status: 405 });
   const apiKey = Deno.env.get('CCP_API_KEY');
-  const secret = Deno.env.get('CCP_ENCRYPTION_KEY');
+  const secret = Deno.env.get('CCP_ENCRYPTION_KEY') ?? Deno.env.get('encrypt_KEY');
   if (!apiKey || !secret) return new Response('Configuration de paiement incomplète', { status: 500 });
 
   const raw = await req.text();

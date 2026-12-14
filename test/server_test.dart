@@ -23,18 +23,18 @@ PendingAction action(String type, Map<String, dynamic> p) =>
 
 void main() {
   group('connexion', () {
-    test('code à 6 chiffres, numéro international, rôle et site donnés par le serveur', () async {
+    test('code email à 6 chiffres, rôle et site donnés par le serveur', () async {
       final b = FakeBackend({
         'my_workspace': {
-          'profile': {'role': 'vendeur', 'full_name': 'Saran'},
+          'profile': {'role': 'vendeur', 'full_name': 'Saran', 'phone': '224651230000'},
           'site': {'code': 'taouyah'},
         },
       });
       final api = ApiClient(backend: b);
       expect(api.codeLength, 6);
-      await api.requestOtp('651230000');
-      expect(b.otpPhones, ['+224651230000']);
-      final session = await api.verifyOtp('651230000', '123456');
+      await api.requestOtp('saran@example.com');
+      expect(b.otpEmails, ['saran@example.com']);
+      final session = await api.verifyOtp('saran@example.com', '123456');
       expect(session.role, Role.vendor);
       expect(session.siteId, 'taouyah');
     });
@@ -45,7 +45,7 @@ void main() {
           'profile': {'role': 'admin'}
         }
       });
-      await expectLater(ApiClient(backend: b).verifyOtp('622000000', '123456'), throwsA(isA<ApiException>()));
+      await expectLater(ApiClient(backend: b).verifyOtp('admin@example.com', '123456'), throwsA(isA<ApiException>()));
       expect(b.signedIn, isFalse);
     });
   });

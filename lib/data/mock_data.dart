@@ -111,6 +111,11 @@ class MockData {
     ];
   }
 
+  static const addresses = [
+    SavedAddress(label: 'Kipé · domicile', landmark: 'Près de la pharmacie Aïcha, portail vert'),
+    SavedAddress(label: 'Taouyah · sœur', landmark: 'Après la mosquée, portail bleu'),
+  ];
+
   static const myBottle = Bottle(
     serial: 'BLU-12K-004587',
     format: BottleFormat.kg12,

@@ -1,12 +1,12 @@
 # iOS setup
 
-The iOS bundle identifier is `com.blueenergy.blue_energy` and the minimum iOS
+The iOS bundle identifier is `com.blueenergy.blueenergy` and the minimum iOS
 version is 15.0. Open `Runner.xcworkspace` on a Mac after running `flutter pub
 get` and `pod install`.
 
 ## Firebase Cloud Messaging
 
-1. Register an iOS app with bundle identifier `com.blueenergy.blue_energy` in
+1. Register an iOS app with bundle identifier `com.blueenergy.blueenergy` in
    Firebase project `blu-energy-f8838`.
 2. Download its `GoogleService-Info.plist` and add it to the Runner target in
    `Runner.xcworkspace`.

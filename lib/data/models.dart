@@ -26,16 +26,42 @@ extension RoleLabel on Role {
 
 enum BottleFormat { kg6, kg12 }
 
+/// Prix envoyés par le serveur ; sans eux, les valeurs d'origine s'appliquent.
+final _refillPrices = <BottleFormat, int>{};
+final _deposits = <BottleFormat, int>{};
+final _equipmentPrices = <String, int>{};
+
+/// Lignes de la table `prices` : {format, refill_price, deposit}.
+void applyServerPrices(Object? rows) {
+  if (rows is! List) return;
+  for (final r in rows.whereType<Map>()) {
+    final f = switch (r['format']) { 'kg6' => BottleFormat.kg6, 'kg12' => BottleFormat.kg12, _ => null };
+    if (f == null) continue;
+    final price = r['refill_price'], deposit = r['deposit'];
+    if (price is num) _refillPrices[f] = price.toInt();
+    if (deposit is num) _deposits[f] = deposit.toInt();
+  }
+}
+
+/// Réponse de `catalog_prices()` : {code, price}.
+void applyEquipmentPrices(Object? rows) {
+  if (rows is! List) return;
+  for (final r in rows.whereType<Map>()) {
+    final code = r['code'], price = r['price'];
+    if (code is String && price is num) _equipmentPrices[code] = price.toInt();
+  }
+}
+
 extension BottleFormatX on BottleFormat {
   String get label =>
       this == BottleFormat.kg6 ? '6 kg' : tr('12,5 kg', '12.5 kg');
   double get weight => this == BottleFormat.kg6 ? 6.0 : 12.5;
 
   /// Prix homologué de la recharge (échange).
-  int get price => this == BottleFormat.kg6 ? 72000 : 143500;
+  int get price => _refillPrices[this] ?? (this == BottleFormat.kg6 ? 72000 : 143500);
 
   /// Consigne d'une première bouteille (compte distinct).
-  int get deposit => this == BottleFormat.kg6 ? 150000 : 250000;
+  int get deposit => _deposits[this] ?? (this == BottleFormat.kg6 ? 150000 : 250000);
   String get code => this == BottleFormat.kg6 ? '06K' : '12K';
 
   static BottleFormat fromCode(String c) =>
@@ -112,7 +138,9 @@ class Depot {
   final String name;
   final bool isRelay;
   final String address;
-  final double distanceKm;
+
+  /// Distance au client ; null tant que sa position n'est pas connue.
+  final double? distanceKm;
   final int stock6;
   final int stock12;
 
@@ -135,17 +163,79 @@ class Depot {
     required this.name,
     required this.isRelay,
     required this.address,
-    required this.distanceKm,
+    this.distanceKm,
     required this.stock6,
     required this.stock12,
     required this.opensMin,
     required this.closesMin,
     this.forceClosed = false,
-    required this.mapX,
-    required this.mapY,
+    this.mapX = 0,
+    this.mapY = 0,
     this.latitude,
     this.longitude,
   });
+
+  /// Ligne de `public_sites` ; null si elle ne permet pas d'afficher le point.
+  /// [known] complète les champs qu'un serveur pas encore migré ne renvoie pas.
+  static Depot? fromServer(Map<String, dynamic> j, {Depot? known}) {
+    final code = j['code'] as String?;
+    final name = (j['name'] as String?) ?? known?.name;
+    if (code == null || name == null) return null;
+    return Depot(
+      id: code,
+      name: name,
+      isRelay: j['kind'] == null ? known?.isRelay ?? false : j['kind'] == 'relais',
+      address: (j['address'] as String?) ?? known?.address ?? '',
+      stock6: (j['full_6'] as num?)?.toInt() ?? known?.stock6 ?? 0,
+      stock12: (j['full_12'] as num?)?.toInt() ?? known?.stock12 ?? 0,
+      opensMin: parseClock(j['opens']) ?? known?.opensMin ?? 7 * 60,
+      closesMin: parseClock(j['closes']) ?? known?.closesMin ?? 20 * 60,
+      forceClosed: j['is_open'] is bool ? !(j['is_open'] as bool) : known?.forceClosed ?? false,
+      latitude: (j['lat'] as num?)?.toDouble() ?? known?.latitude,
+      longitude: (j['lng'] as num?)?.toDouble() ?? known?.longitude,
+    );
+  }
+
+  /// Copie gardée sur le téléphone (la distance est recalculée).
+  Map<String, dynamic> toJson() => {
+        'code': id,
+        'name': name,
+        'kind': isRelay ? 'relais' : 'depot',
+        'address': address,
+        'lat': latitude,
+        'lng': longitude,
+        'opens': clock(opensMin),
+        'closes': clock(closesMin),
+        'is_open': !forceClosed,
+        'full_6': stock6,
+        'full_12': stock12,
+      };
+
+  Depot withDistance(double? km) => Depot(
+        id: id,
+        name: name,
+        isRelay: isRelay,
+        address: address,
+        distanceKm: km,
+        stock6: stock6,
+        stock12: stock12,
+        opensMin: opensMin,
+        closesMin: closesMin,
+        forceClosed: forceClosed,
+        mapX: mapX,
+        mapY: mapY,
+        latitude: latitude,
+        longitude: longitude,
+      );
+
+  /// Les plus proches d'abord ; sans position connue, par nom.
+  static int byDistance(Depot a, Depot b) {
+    final x = a.distanceKm, y = b.distanceKm;
+    if (x != null && y != null) return x.compareTo(y);
+    if (x != null) return -1;
+    if (y != null) return 1;
+    return a.name.compareTo(b.name);
+  }
 
   /// « 7h », « 20h30 »
   static String hourLabel(int minutes) {
@@ -268,10 +358,11 @@ enum OrderMode { delivery, purchase }
 
 /// Matériel que le client peut commander pour remplacer une pièce usée.
 class EquipmentOffer {
-  const EquipmentOffer(this.code, this.name, this.price);
+  const EquipmentOffer(this.code, this.name, this.defaultPrice);
   final String code;
   final String name;
-  final int price;
+  final int defaultPrice;
+  int get price => _equipmentPrices[code] ?? defaultPrice;
 }
 
 const equipmentCatalog = <EquipmentOffer>[
@@ -512,6 +603,10 @@ class Course {
   /// Heure de clôture de la course (sert à dater le ticket de livraison).
   DateTime? closedAt;
 
+  /// Point GPS de la livraison, quand le client l'a donné.
+  double? lat;
+  double? lng;
+
   Course({
     required this.ref,
     required this.clientName,
@@ -530,6 +625,8 @@ class Course {
     Map<String, bool>? safety,
     this.returnedEmpty,
     this.receiptSent = false,
+    this.lat,
+    this.lng,
   }) : safety = safety ?? {'Détendeur': true, 'Tuyau': true, 'Joint': true};
 
   int get amount => type.amountFor(format);
@@ -541,7 +638,7 @@ class Bottle {
   final BottleFormat format;
   final String requalified;
   final String nextRequalification;
-  final double lastWeight;
+  final double? lastWeight;
   final String lastWeightDate;
   final List<String> history;
 
@@ -554,6 +651,47 @@ class Bottle {
     required this.lastWeightDate,
     required this.history,
   });
+
+  /// Ligne de la table `bottles` (champ `bottle` de `my_workspace`), ou null.
+  static Bottle? fromServer(Object? row) {
+    if (row is! Map || row['serial'] is! String) return null;
+    String month(Object? v) {
+      final d = DateTime.tryParse('${v ?? ''}');
+      return d == null ? '' : '${d.month.toString().padLeft(2, '0')}/${d.year}';
+    }
+
+    final weighed = DateTime.tryParse('${row['last_weighed_at'] ?? ''}')?.toLocal();
+    return Bottle(
+      serial: row['serial'] as String,
+      format: row['format'] == 'kg6' ? BottleFormat.kg6 : BottleFormat.kg12,
+      requalified: month(row['requalified_on']),
+      nextRequalification: month(row['next_requalification']),
+      lastWeight: (row['last_weight'] as num?)?.toDouble(),
+      lastWeightDate: weighed == null
+          ? ''
+          : '${weighed.day.toString().padLeft(2, '0')}/${weighed.month.toString().padLeft(2, '0')}/${weighed.year}',
+      history: const [],
+    );
+  }
+}
+
+/// Adresse de livraison enregistrée par le client sur son téléphone.
+class SavedAddress {
+  const SavedAddress({required this.label, required this.landmark, this.lat, this.lng});
+  final String label;
+  final String landmark;
+  final double? lat;
+  final double? lng;
+
+  bool get hasPoint => lat != null && lng != null;
+
+  Map<String, dynamic> toJson() => {'label': label, 'landmark': landmark, 'lat': lat, 'lng': lng};
+  factory SavedAddress.fromJson(Map<String, dynamic> j) => SavedAddress(
+        label: j['label'] as String,
+        landmark: (j['landmark'] as String?) ?? '',
+        lat: (j['lat'] as num?)?.toDouble(),
+        lng: (j['lng'] as num?)?.toDouble(),
+      );
 }
 
 enum SaleType { exchange, firstBottle }

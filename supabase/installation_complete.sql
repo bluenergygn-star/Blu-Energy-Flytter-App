@@ -2492,3 +2492,251 @@ returns jsonb language sql stable security definer set search_path = public as $
        limit 100
     ) x
 $$;
+
+-- ---- 20261214000001_email_login_profiles ----
+-- =====================================================================
+-- Connexion par email : un email inconnu n'ouvre aucun espace
+-- ---------------------------------------------------------------------
+-- Avant : un utilisateur Auth créé par email seul (sans profil correspondant)
+-- recevait un profil « client » sans numéro de téléphone.
+-- Désormais : un email sans profil n'est relié à rien. L'application affiche
+-- « Cette adresse n'a pas d'espace dans l'application » et le compte reste sans rôle.
+-- Chaque compte garde son numéro (livraisons, fiche client) ET une adresse email,
+-- ajoutés par blue energy avant la première connexion.
+-- Le chemin par numéro (ancien SMS) est inchangé.
+-- =====================================================================
+create or replace function public.handle_auth_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_profile uuid;
+  v_phone text := nullif(regexp_replace(coalesce(new.phone, ''), '[^0-9]', '', 'g'), '');
+begin
+  if v_phone is not null and length(v_phone) = 9 then
+    v_phone := '224' || v_phone;
+  end if;
+
+  select id into v_profile from public.profiles
+   where auth_user_id is null
+     and ((v_phone is not null and phone = v_phone)
+       or (new.email is not null and lower(email) = lower(new.email)))
+   limit 1;
+
+  if v_profile is not null then
+    update public.profiles set auth_user_id = new.id where id = v_profile;
+  elsif v_phone is not null
+        and not exists (select 1 from public.profiles where auth_user_id = new.id)
+        and not exists (select 1 from public.profiles where phone = v_phone) then
+    -- Ancien chemin SMS : numéro inconnu = nouveau client. Jamais pour un email seul.
+    insert into public.profiles (auth_user_id, full_name, phone, email, role)
+    values (new.id,
+            coalesce(new.raw_user_meta_data->>'full_name', 'Client'),
+            v_phone, new.email, 'client')
+    on conflict do nothing
+    returning id into v_profile;
+  end if;
+  if v_profile is null then
+    return new;  -- email sans profil, ou numéro / email déjà pris : rien à relier
+  end if;
+
+  -- Fiche client unique par numéro (elle peut déjà exister : WhatsApp, appel)
+  if v_phone is not null and (select role from public.profiles where id = v_profile) = 'client' then
+    insert into public.customers (phone, full_name, profile_id)
+    values (v_phone, (select full_name from public.profiles where id = v_profile), v_profile)
+    on conflict (phone) do update set profile_id = excluded.profile_id
+      where public.customers.profile_id is null;
+  end if;
+  return new;
+end $$;
+
+-- Comptes de l'application (client, livreur, vendeur) auxquels il manque l'email ou le numéro :
+-- cette vue doit être vide avant le passage à la connexion par email.
+create or replace view public.v_accounts_missing_contact with (security_invoker = true) as
+  select id, full_name, role, phone, email,
+         (email is null or btrim(email) = '') as missing_email,
+         (phone is null or length(regexp_replace(phone, '[^0-9]', '', 'g')) < 9) as missing_phone
+    from public.profiles
+   where role in ('client', 'livreur', 'vendeur')
+     and ((email is null or btrim(email) = '')
+       or (phone is null or length(regexp_replace(phone, '[^0-9]', '', 'g')) < 9));
+
+grant select on public.v_accounts_missing_contact to authenticated;
+
+-- >>> 20261214000003_chat.sql
+-- =====================================================================
+-- blue energy · discussion dans l'application (client ↔ service client, client ↔ livreur)
+-- Fils : 'support:<customer_id>' et 'order:<order_id>' (table messages).
+-- L'application passe par chat_messages / chat_send avec une clé lisible :
+--   'support'  ou  'order:<référence de la commande>'
+-- =====================================================================
+
+alter table public.messages add column if not exists client_id text;
+create unique index if not exists messages_sender_client_id_uq
+  on public.messages (sender_id, client_id) where client_id is not null;
+
+-- Un utilisateur ne peut écrire que dans un fil auquel il participe
+-- (avant : n'importe quel fil, du moment que sender_id était le sien).
+drop policy if exists thread_write on public.messages;
+create policy thread_write on public.messages for insert to authenticated
+  with check (
+    sender_id = public.current_profile_id()
+    and (thread = 'support:' || coalesce(public.current_customer_id()::text, '-')
+         or exists (select 1 from public.orders o
+                    where thread = 'order:' || o.id::text
+                      and (o.customer_id = public.current_customer_id()
+                           or o.driver_id = public.current_profile_id()))));
+
+-- Clé lisible → fil réel, avec contrôle de participation
+create or replace function public.chat_thread(p_key text)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare v_order orders;
+begin
+  if auth.uid() is null or public.current_profile_id() is null then
+    raise exception 'Connexion requise' using errcode = '42501';
+  end if;
+  if p_key = 'support' then
+    if public.current_customer_id() is null then
+      raise exception 'Réservé aux clients' using errcode = '42501';
+    end if;
+    return 'support:' || public.current_customer_id();
+  elsif p_key like 'order:%' then
+    select * into v_order from orders where ref = substring(p_key from 7);
+    if v_order.id is null
+       or not coalesce(v_order.customer_id = public.current_customer_id()
+                       or v_order.driver_id = public.current_profile_id(), false) then
+      raise exception 'Discussion introuvable' using errcode = '42501';
+    end if;
+    return 'order:' || v_order.id;
+  end if;
+  raise exception 'Discussion inconnue' using errcode = '22023';
+end $$;
+
+-- Les 200 derniers messages du fil, du plus ancien au plus récent
+create or replace function public.chat_messages(p_key text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_thread text := public.chat_thread(p_key);
+begin
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'id', m.id, 'body', m.body, 'author', m.sender_label,
+             'mine', m.sender_id is not distinct from public.current_profile_id(),
+             'created_at', m.created_at) order by m.created_at, m.id)
+      from (select * from messages where thread = v_thread
+             order by created_at desc, id desc limit 200) m), '[]'::jsonb);
+end $$;
+
+-- Envoie un message. client_id (fourni par le téléphone) évite le doublon si l'envoi est répété.
+create or replace function public.chat_send(p_key text, p_body text, p_client_id text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_thread text := public.chat_thread(p_key);
+  v_body text := btrim(coalesce(p_body, ''));
+  v_label text;
+begin
+  if char_length(v_body) < 1 or char_length(v_body) > 1000 then
+    raise exception 'Message vide ou trop long' using errcode = '22023';
+  end if;
+  select full_name into v_label from profiles where id = public.current_profile_id();
+  insert into messages (thread, sender_id, sender_label, body, client_id)
+  values (v_thread, public.current_profile_id(), coalesce(v_label, 'blue energy'), v_body,
+          nullif(btrim(coalesce(p_client_id, '')), ''))
+  on conflict (sender_id, client_id) where client_id is not null do nothing;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.chat_thread(text) from public, anon;
+revoke all on function public.chat_messages(text) from public, anon;
+revoke all on function public.chat_send(text, text, text) from public, anon;
+grant execute on function public.chat_thread(text) to authenticated;
+grant execute on function public.chat_messages(text) to authenticated;
+grant execute on function public.chat_send(text, text, text) to authenticated;
+
+-- >>> migrations/20261215000001_app_gaps.sql
+-- =====================================================================
+-- blue energy · point GPS des livraisons, prix du matériel, photo des signalements
+-- Peut être rejouée sans risque.
+-- =====================================================================
+
+-- Point GPS donné par le client à la commande ------------------------------
+alter table public.orders add column if not exists lat double precision;
+alter table public.orders add column if not exists lng double precision;
+
+create or replace function public.set_order_location(p_client_ref text, p_lat double precision, p_lng double precision)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_lat is null or p_lng is null or p_lat not between -90 and 90 or p_lng not between -180 and 180 then
+    return;
+  end if;
+  update orders set lat = p_lat, lng = p_lng
+   where client_ref = p_client_ref and customer_id = current_customer_id();
+end $$;
+
+-- Points GPS des courses du livreur connecté (et d'aucun autre)
+create or replace function public.driver_order_locations()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'ref', o.ref, 'lat', coalesce(o.lat, a.lat), 'lng', coalesce(o.lng, a.lng))), '[]'::jsonb)
+    from orders o
+    left join addresses a on a.id = o.address_id
+   where o.driver_id = current_profile_id()
+     and o.status in ('affectee', 'preparee', 'en_route')
+     and coalesce(o.lat, a.lat) is not null
+     and coalesce(o.lng, a.lng) is not null
+$$;
+
+-- Prix du matériel : celui que le serveur applique à une commande à livrer ----
+create or replace function public.catalog_prices()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('code', code, 'price', price)), '[]'::jsonb)
+    from (select code, min(unit_price) as price from equipment
+           where kind = 'accessoire' and unit_price is not null group by code) x
+$$;
+
+revoke execute on function public.set_order_location(text, double precision, double precision) from public, anon;
+revoke execute on function public.driver_order_locations() from public, anon;
+grant execute on function public.set_order_location(text, double precision, double precision) to authenticated;
+grant execute on function public.driver_order_locations() to authenticated;
+grant execute on function public.catalog_prices() to anon, authenticated;
+
+-- Photo jointe à un signalement : espace privé, un dossier par compte.
+-- `complaints.photo_url` contient le chemin du fichier dans cet espace.
+do $$
+begin
+  if to_regclass('storage.buckets') is null then return; end if;
+  execute $q$
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('complaint-photos', 'complaint-photos', false, 2097152, array['image/jpeg'])
+    on conflict (id) do nothing
+  $q$;
+  execute 'drop policy if exists complaint_photo_add on storage.objects';
+  execute $q$
+    create policy complaint_photo_add on storage.objects for insert to authenticated
+    with check (bucket_id = 'complaint-photos' and (storage.foldername(name))[1] = auth.uid()::text)
+  $q$;
+  execute 'drop policy if exists complaint_photo_read on storage.objects';
+  execute $q$
+    create policy complaint_photo_read on storage.objects for select to authenticated
+    using (bucket_id = 'complaint-photos'
+           and ((storage.foldername(name))[1] = auth.uid()::text or public.is_staff()))
+  $q$;
+end $$;
+
+-- >>> 20261215000002_sites_list.sql
+-- =====================================================================
+-- blue energy · liste complète des points de vente pour l'application
+-- public_sites() renvoie aussi le nom, le type, l'adresse et la position,
+-- pour que les points ajoutés ou modifiés au dashboard apparaissent dans l'application.
+-- Peut être rejouée sans risque.
+-- =====================================================================
+create or replace function public.public_sites() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'code', s.code, 'name', s.name, 'kind', s.kind, 'address', s.address,
+           'lat', s.lat, 'lng', s.lng,
+           'opens', to_char(s.open_time, 'HH24:MI'), 'closes', to_char(s.close_time, 'HH24:MI'),
+           'is_open', s.is_open, 'open_now', site_open_now(s),
+           'full_6', st.full_6, 'full_12', st.full_12) order by s.name), '[]'::jsonb)
+    from sites s left join site_stock st on st.site_id = s.id
+$$;
+
+revoke execute on function public.public_sites() from public;
+grant execute on function public.public_sites() to anon, authenticated;
