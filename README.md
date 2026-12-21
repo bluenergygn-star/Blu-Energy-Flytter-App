@@ -72,8 +72,14 @@ lib/
   features/auth|client|driver|vendor/
 ```
 
-## À faire ensuite
+## Publier sur Android (Play Store)
 
-- Brancher l'API réelle et les notifications push (Firebase Cloud Messaging).
-- Icône de l'application : `assets/images/logo.png` (par exemple avec le paquet `flutter_launcher_icons`).
-- Vérifier le poids de l'APK (`flutter build apk --split-per-abi`, objectif < 15 Mo).
+1. La clé de signature est dans `android/app/upload-keystore.jks`, ses mots de passe dans `android/key.properties` (ces deux fichiers ne doivent jamais être publiés). **Sauvegardez-les hors de l'ordinateur** : sans eux, impossible de publier une mise à jour. Sans `key.properties`, le build release est signé avec la clé debug (usage local uniquement).
+2. Générer le paquet : `flutter build appbundle --release --dart-define-from-file=env.json` (Play Store) ou `flutter build apk --release --split-per-abi --dart-define-from-file=env.json` (APK par architecture).
+3. Renseigner `SUPPORT_PHONE` dans `env.json` pour afficher les boutons d'appel au service client.
+
+## Reste à faire
+
+- Test complet sur un vrai serveur (nécessite l'envoi d'emails pour le code de connexion).
+- Notifications push iOS : clé APNs Apple en attente (hors périmètre actuel).
+- Appels masqués livreur–client : nécessitent un service de téléphonie, non inclus.
