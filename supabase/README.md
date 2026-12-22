@@ -6,7 +6,9 @@ Une seule base pour l'application mobile (client, livreur, vendeur), WhatsApp, l
 
 ## 1. Créer le schéma
 
-> Le plus simple : coller **`installation_complete.sql`** dans le SQL Editor et lancer. Ce fichier contient toutes les migrations ci-dessous et peut être rejoué sans risque : sur une base vide il installe tout, sur une base déjà installée il garde les données et ajoute ce qui manque (aucune erreur « already exists »). Les fichiers séparés servent à la CLI Supabase.
+> **Attention, base en service : ne rejouez ni `installation_complete.sql` ni `migrations/20261209000001_online_payment.sql`.** Le dashboard a modifié `payment_target` sur la base pour éviter qu'un client paie deux fois ; ces fichiers remettraient l'ancienne version. Ils ne servent qu'à installer une base **vide**.
+>
+> Sur une base vide : coller **`installation_complete.sql`** dans le SQL Editor et lancer. Ce fichier contient les migrations ci-dessous. Les fichiers séparés servent à la CLI Supabase.
 
 Dans Supabase → **SQL Editor**, exécuter dans l'ordre (copier-coller le contenu de chaque fichier, puis **Run**) :
 
@@ -27,6 +29,8 @@ Dans Supabase → **SQL Editor**, exécuter dans l'ordre (copier-coller le conte
 15. `seed.sql` : données de démonstration (facultatif ; les heures sont recalées sur l'heure d'exécution)
 
 Avec la CLI Supabase, ces commandes font la même chose :
+
+Pas sur la base en service (`db push` rejouerait aussi les anciens fichiers) :
 
 ```bash
 supabase link --project-ref igishvuawizdccavbtwx

@@ -53,6 +53,9 @@ class ApiClient {
     }
     try {
       return await _session();
+    } on ProfileNeeded {
+      // Nouveau client : la connexion reste ouverte le temps de créer son profil.
+      rethrow;
     } catch (e) {
       // Compte refusé ou profil illisible : on ne garde pas de connexion à moitié ouverte.
       await signOut();
@@ -63,7 +66,8 @@ class ApiClient {
 
   Future<UserSession> _session() async {
     final ws = await fetchWorkspace();
-    final profile = ws?['profile'] as Map?;
+    if (ws == null) throw ProfileNeeded();
+    final profile = ws['profile'] as Map?;
     // Un numéro = une seule catégorie, décidée par le serveur. Le personnel du dashboard
     // (admin, dispatch…) n'a pas d'espace dans l'application.
     final role = roleFromServer(profile?['role']);
@@ -73,7 +77,7 @@ class ApiClient {
               'Contactez blue energy.',
           'This email has no space in the app. Contact blue energy.'));
     }
-    final siteCode = (ws?['site'] as Map?)?['code'] as String?;
+    final siteCode = (ws['site'] as Map?)?['code'] as String?;
     if (role == Role.vendor && siteCode == null) {
       throw ApiException(tr(
           'Ce compte vendeur n\'est rattaché à aucun point de vente. '
@@ -94,6 +98,54 @@ class ApiClient {
       token: 'supabase',
       siteId: siteCode,
     );
+  }
+
+  /// Premier passage d'un client (RPC `create_client_profile`). Le téléphone n'est qu'un
+  /// contact pour le livreur : il ne sert jamais à se connecter.
+  Future<UserSession> createClientProfile(String fullName, String phone) async {
+    final Object? r;
+    try {
+      r = await backend!.rpc('create_client_profile',
+          {'p_full_name': fullName, 'p_phone': phone});
+    } on BackendRefusal catch (e) {
+      throw ApiException(e.message);
+    } catch (_) {
+      throw ApiException(tr('Serveur indisponible', 'Server unavailable'));
+    }
+    if (r is! Map || r['ok'] != true) {
+      throw SignUpRefused(
+          r is Map ? r['code'] as String? : null,
+          (r is Map ? r['message'] as String? : null) ??
+              tr('Inscription impossible', 'Could not sign up'));
+    }
+    try {
+      return await _session();
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(tr('Serveur indisponible', 'Server unavailable'));
+    }
+  }
+
+  /// Note une livraison (RPC `rate_order`) ; un nouvel envoi remplace la note.
+  Future<void> rateOrder(String ref, int stars, String comment) async {
+    if (isDemo) return;
+    final Object? r;
+    try {
+      r = await backend!.rpc('rate_order', {
+        'p_ref': ref,
+        'p_rating': stars,
+        'p_comment': comment.isEmpty ? null : comment,
+      });
+    } on BackendRefusal catch (e) {
+      throw ApiException(e.message);
+    } catch (_) {
+      throw ApiException(tr('Serveur indisponible', 'Server unavailable'));
+    }
+    if (r is! Map || r['ok'] != true) {
+      throw ApiException((r is Map ? r['message'] as String? : null) ??
+          tr('Note non enregistrée', 'Rating not saved'));
+    }
   }
 
   Future<void> signOut() async {
@@ -374,4 +426,16 @@ class ApiException implements Exception {
   ApiException(this.message);
   @override
   String toString() => message;
+}
+
+/// Code email correct, mais pas encore de profil : l'écran d'inscription s'ouvre.
+class ProfileNeeded extends ApiException {
+  ProfileNeeded()
+      : super(tr('Complétez votre inscription', 'Complete your registration'));
+}
+
+/// Refus de `create_client_profile` : [code] dit quoi faire.
+class SignUpRefused extends ApiException {
+  SignUpRefused(this.code, String message) : super(message);
+  final String? code;
 }

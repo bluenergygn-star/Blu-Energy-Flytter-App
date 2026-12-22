@@ -4,6 +4,7 @@
 //   supabase functions deploy send_push --no-verify-jwt
 // Secret : FIREBASE_SERVICE_ACCOUNT (ou FCM_SERVICE_ACCOUNT) (contenu JSON du compte de service Firebase, projet blu-energy-f8838).
 // Un appareil refusé par FCM comme inexistant est retiré de `push_devices`.
+// Le résultat est gardé sur la notification : `pushed_at` si envoyée, sinon `push_error`.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const enc = new TextEncoder();
@@ -97,10 +98,31 @@ Deno.serve(async (req) => {
     console.error('push_devices', error.message);
     return json({ ok: false }, 500);
   }
-  if (!devices?.length) return json({ ok: true, sent: 0 });
+  // Envoyée dès qu'un appareil l'a reçue ; sinon on garde la raison de l'échec.
+  const save = async (sent: number, failure: string) => {
+    const { error: saveError } = await admin.from('notifications').update(
+      sent > 0
+        ? { pushed_at: new Date().toISOString(), push_error: null }
+        : { push_error: failure.slice(0, 500) },
+    ).eq('id', id);
+    if (saveError) console.error('notifications (résultat)', saveError.message);
+  };
 
-  const sa: ServiceAccount = JSON.parse(saRaw);
-  const bearer = await accessToken(sa);
+  if (!devices?.length) {
+    await save(0, 'aucun appareil enregistré');
+    return json({ ok: true, sent: 0 });
+  }
+
+  let sa: ServiceAccount;
+  let bearer: string;
+  try {
+    sa = JSON.parse(saRaw);
+    bearer = await accessToken(sa);
+  } catch (e) {
+    console.error('accès FCM', e);
+    await save(0, `accès FCM : ${e instanceof Error ? e.message : e}`);
+    return json({ ok: false }, 500);
+  }
   const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
   const data = {
     notification_id: String(record.id),
@@ -113,7 +135,9 @@ Deno.serve(async (req) => {
 
   let sent = 0;
   const dead: string[] = [];
+  let failure = '';
   await Promise.all(devices.map(async ({ token }) => {
+    try {
     const res = await fetch(url, {
       method: 'POST',
       headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' },
@@ -129,10 +153,16 @@ Deno.serve(async (req) => {
     });
     if (res.ok) { sent++; return; }
     const detail = await res.text();
+    failure = `FCM ${res.status} ${detail}`;
     if (res.status === 404 || detail.includes('UNREGISTERED')) dead.push(token);
     else console.error('FCM', res.status, detail);
+    } catch (e) {
+      failure = `FCM : ${e instanceof Error ? e.message : e}`;
+      console.error(failure);
+    }
   }));
 
   if (dead.length) await admin.from('push_devices').delete().in('token', dead);
+  await save(sent, failure);
   return json({ ok: true, sent, removed: dead.length });
 });

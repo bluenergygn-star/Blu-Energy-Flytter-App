@@ -680,8 +680,17 @@ class AppState extends ChangeNotifier {
 
   Future<void> requestOtp(String email) => api.requestOtp(email);
 
-  Future<void> verifyOtp(String email, String code) async {
-    final s = await api.verifyOtp(email, code);
+  Future<void> verifyOtp(String email, String code) async =>
+      _openSession(await api.verifyOtp(email, code));
+
+  /// Nouveau client : crée son profil puis ouvre son espace.
+  Future<void> completeSignUp(String fullName, String phone) async =>
+      _openSession(await api.createClientProfile(fullName, phone));
+
+  /// Inscription abandonnée : la connexion ouverte par le code est fermée.
+  Future<void> abandonSignUp() => api.signOut();
+
+  Future<void> _openSession(UserSession s) async {
     if (!api.isDemo && store.dataOwner != s.phone) {
       // Un autre compte sur ce téléphone : rien de l'ancien ne doit apparaître.
       await store.clearAccountData();
@@ -1268,6 +1277,26 @@ class AppState extends ChangeNotifier {
     return api.createPayment(o.clientRef!);
   }
 
+  /// Livraison terminée et pas encore notée.
+  bool canRate(GasOrder o) =>
+      (o.status == OrderStatus.delivered || o.status == OrderStatus.closed) &&
+      o.rating == null &&
+      (api.isDemo || o.ratingOpen);
+
+  /// Envoie la note (1 à 5) ; lève [ApiException] avec un message à montrer au client.
+  Future<void> rateOrder(GasOrder o, int stars, String comment) async {
+    if (!api.isDemo && !online) {
+      throw ApiException(tr('Pas de réseau : réessayez à la reconnexion',
+          'No network: try again when you are back online'));
+    }
+    final text = comment.trim();
+    await api.rateOrder(o.ref, stars, text);
+    o.rating = stars;
+    o.ratingComment = text.isEmpty ? null : text;
+    await store.writeOrders(orders);
+    notifyListeners();
+  }
+
   /// Recharge l'état de mes commandes depuis le dashboard (statut, bouteille préparée, poids, livreur).
   /// Sans effet en démonstration ; les notifications, elles, viennent de [pullNotifications].
   Future<void> refreshOrders() async {
@@ -1319,6 +1348,16 @@ class AppState extends ChangeNotifier {
           if (weight != null) o.weighed = weight;
           if (driver != null) o.driverName = driver;
           changed = true;
+        }
+        if (r.containsKey('client_rating')) {
+          final rating = (r['client_rating'] as num?)?.toInt();
+          final comment = r['client_comment'] as String?;
+          if (!o.ratingOpen || o.rating != rating || o.ratingComment != comment) {
+            o.ratingOpen = true;
+            o.rating = rating;
+            o.ratingComment = comment;
+            changed = true;
+          }
         }
         if (r['paid'] == true && !o.paid) {
           o.paid = true;

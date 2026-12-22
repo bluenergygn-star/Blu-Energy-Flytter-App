@@ -4,9 +4,9 @@
 -- + un numéro = une seule catégorie + heures d'ouverture des points de vente
 -- + historique des recharges du client + types de commande : achat ou livraison, gaz ou matériel
 -- + paiement en ligne Chap Chap Pay)
+-- ATTENTION : base VIDE seulement. Sur la base en service, ce fichier remettrait
+-- l'ancienne fonction `payment_target` (risque de double paiement).
 -- Un seul fichier à coller dans Supabase → SQL Editor, puis Run.
--- Il peut être rejoué sans risque : sur une base vide il installe tout, sur une base
--- déjà installée il ne touche pas aux données et ajoute seulement ce qui manque.
 -- Ensuite, facultatif : seed.sql pour les données de démonstration.
 -- =====================================================================
 

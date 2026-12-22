@@ -479,6 +479,13 @@ class GasOrder {
   /// Payée en ligne (Chap Chap Pay) ou encaissée à la remise.
   bool paid;
 
+  /// Note du client (1 à 5) et commentaire, après la livraison.
+  int? rating;
+  String? ratingComment;
+
+  /// Le serveur accepte les notes pour cette commande (`my_orders` renvoie `client_rating`).
+  bool ratingOpen;
+
   /// Paiement en ligne possible : Orange Money ou MTN MoMo, pas encore payée, commande encore valable.
   bool get canPayOnline =>
       !paid &&
@@ -505,6 +512,9 @@ class GasOrder {
     this.paid = false,
     this.type = const OrderType(),
     this.siteId,
+    this.rating,
+    this.ratingComment,
+    this.ratingOpen = false,
   });
 
   int get total => type.amountFor(format);
@@ -535,6 +545,9 @@ class GasOrder {
         type: OrderType.fromServer(r),
         siteId: r['site'] as String?,
         paid: r['paid'] == true,
+        rating: (r['client_rating'] as num?)?.toInt(),
+        ratingComment: r['client_comment'] as String?,
+        ratingOpen: r.containsKey('client_rating'),
       );
 
   Map<String, dynamic> toJson() => {
@@ -555,6 +568,9 @@ class GasOrder {
         'weighed': weighed,
         'scannedBottle': scannedBottle,
         'paid': paid,
+        'rating': rating,
+        'ratingComment': ratingComment,
+        'ratingOpen': ratingOpen,
       };
 
   factory GasOrder.fromJson(Map<String, dynamic> j) => GasOrder(
@@ -573,6 +589,9 @@ class GasOrder {
         weighed: (j['weighed'] as num?)?.toDouble(),
         scannedBottle: j['scannedBottle'] as String?,
         paid: j['paid'] == true,
+        rating: (j['rating'] as num?)?.toInt(),
+        ratingComment: j['ratingComment'] as String?,
+        ratingOpen: j['ratingOpen'] == true,
         type: OrderType.fromJson(j['type']),
         siteId: j['siteId'] as String?,
       );

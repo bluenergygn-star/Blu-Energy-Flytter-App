@@ -17,6 +17,7 @@ import '../../data/api_client.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import 'order_screen.dart';
+import 'rating_sheet.dart';
 import 'report_screen.dart';
 
 /// Onglet commandes : suivi de la commande en cours et historique.
@@ -28,6 +29,11 @@ class OrdersTab extends StatelessWidget {
     final app = AppScope.of(context);
     final active = app.activeOrder;
     final past = app.orders.where((o) => o != active).toList().reversed.toList();
+    // La dernière livraison terminée, tant qu'elle n'est pas notée.
+    final lastDone = app.orders.reversed
+        .where((o) => o.status == OrderStatus.delivered || o.status == OrderStatus.closed)
+        .firstOrNull;
+    final toRate = lastDone != null && app.canRate(lastDone) ? lastDone : null;
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -35,6 +41,10 @@ class OrdersTab extends StatelessWidget {
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         const OfflineBanner(),
+        if (toRate != null) ...[
+          RatingCard(order: toRate),
+          const SizedBox(height: 14),
+        ],
         if (active == null) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -92,6 +102,12 @@ class OrdersTab extends StatelessWidget {
                           '${o.status.label} · ${dayMonth(o.createdAt)}'),
                     ),
                     const SizedBox(width: 8),
+                    if (app.canRate(o))
+                      IconButton(
+                        tooltip: tr('Noter la livraison', 'Rate the delivery'),
+                        icon: const Icon(Icons.star_outline_rounded, size: 20, color: BE.orange),
+                        onPressed: () => RatingSheet.open(context, o),
+                      ),
                     const Icon(Icons.receipt_long_outlined, size: 18, color: BE.blue),
                   ]),
                 ),

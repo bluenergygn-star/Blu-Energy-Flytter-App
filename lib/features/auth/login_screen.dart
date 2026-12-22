@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../data/api_client.dart';
 import '../../state/app_state.dart';
+import 'sign_up_screen.dart';
 
 /// Profils de démonstration proposés quand l'application n'est pas reliée au serveur.
 class _DemoProfile {
@@ -71,6 +73,17 @@ class _LoginScreenState extends State<LoginScreen> {
         toast(context, tr('Code envoyé par email à $email', 'Code sent by email to $email'));
       } else {
         await app.verifyOtp(email, _code.text);
+      }
+    } on ProfileNeeded {
+      if (!mounted) return;
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const SignUpScreen()));
+      // Retour sans inscription : le code est consommé, on repart de l'email.
+      if (mounted && app.session == null) {
+        setState(() {
+          _codeSent = false;
+          _code.clear();
+        });
       }
     } catch (e) {
       if (mounted) toast(context, e.toString(), error: true);
