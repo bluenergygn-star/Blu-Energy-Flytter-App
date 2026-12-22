@@ -10,6 +10,15 @@ const supportPhone = String.fromEnvironment('SUPPORT_PHONE');
 
 bool get canCallSupport => supportPhone.isNotEmpty;
 
+/// Page de la politique de confidentialité (`PRIVACY_URL` dans env.json).
+/// Vide : le lien n'est pas affiché.
+const privacyUrl = String.fromEnvironment('PRIVACY_URL');
+
+Future<void> openPrivacyPolicy(BuildContext context) => _open(
+    context,
+    Uri.parse(privacyUrl),
+    tr('Impossible d\'ouvrir la page', 'Could not open the page'));
+
 /// Ouvre le téléphone sur le numéro du service client.
 Future<void> callSupport(BuildContext context) => _open(
     context,

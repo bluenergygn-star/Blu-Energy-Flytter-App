@@ -2,6 +2,7 @@ import '../core/i18n.dart';
 import 'language_switch.dart';
 import 'package:flutter/material.dart';
 
+import '../core/contact.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
@@ -19,6 +20,44 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  Future<void> _deleteAccount(BuildContext context, AppState app) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Supprimer mon compte ?', 'Delete my account?')),
+        content: Text(tr(
+            'Votre demande sera envoyée au service client, qui supprimera votre compte et vos données. Vous serez déconnecté.',
+            'Your request will be sent to customer support, who will delete your account and data. You will be logged out.')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Annuler', 'Cancel'))),
+          TextButton(
+              style: TextButton.styleFrom(foregroundColor: BE.red),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Envoyer la demande', 'Send request'))),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await app.requestAccountDeletion();
+    } catch (_) {
+      if (context.mounted) {
+        toast(
+            context,
+            tr('Demande non envoyée. Vérifiez la connexion et réessayez.',
+                'Request not sent. Check your connection and try again.'),
+            error: true);
+      }
+      return;
+    }
+    if (context.mounted) {
+      toast(context, tr('Demande de suppression envoyée', 'Deletion request sent'));
+    }
+    await app.logout();
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -154,6 +193,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onPressed: app.resetDemo,
             child: Text(tr('Réinitialiser la démonstration', 'Reset the demo'),
                 style: const TextStyle(color: BE.muted)),
+          ),
+        if (privacyUrl.isNotEmpty)
+          TextButton(
+            onPressed: () => openPrivacyPolicy(context),
+            child: Text(tr('Politique de confidentialité', 'Privacy policy')),
+          ),
+        if (s.role == Role.client)
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: BE.red),
+            onPressed: () => _deleteAccount(context, app),
+            child: Text(tr('Supprimer mon compte', 'Delete my account')),
           ),
         const SizedBox(height: 12),
         const Center(

@@ -113,6 +113,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                 : Text(tr('Continuer', 'Continue')),
           ),
+          if (privacyUrl.isNotEmpty)
+            TextButton(
+              onPressed: () => openPrivacyPolicy(context),
+              child: Text(tr('Politique de confidentialité', 'Privacy policy')),
+            ),
           if (_askSupport && canCallSupport) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(

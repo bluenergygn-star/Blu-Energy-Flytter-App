@@ -754,6 +754,25 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Demande de suppression du compte client, envoyée au service client par la
+  /// discussion `support` : l'équipe supprime le compte et ses données.
+  Future<void> requestAccountDeletion() async {
+    final current = session;
+    if (current == null || current.role != Role.client) {
+      throw ApiException(
+          tr('Profil client indisponible', 'Customer profile unavailable'));
+    }
+    if (!api.isDemo && !online) {
+      throw ApiException(tr('Connectez-vous à Internet pour envoyer la demande',
+          'Connect to the internet to send the request'));
+    }
+    await api.sendChat(
+        'support',
+        'SUPPRESSION DE COMPTE : je demande la suppression de mon compte et de mes données. '
+            '(${current.name}, +224 ${current.phone})',
+        newId('delete-account'));
+  }
+
   Future<void> logout() async {
     if (session == null) return;
     // Capture the active account before clearing session state. Push cleanup is
