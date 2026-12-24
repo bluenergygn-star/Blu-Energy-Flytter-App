@@ -102,6 +102,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(tr('Créer mon compte', 'Create my account'))),
         body: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
+          if (_app.api.requestRejected) ...[
+            Card(
+              key: const Key('requestRejected'),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                    tr(
+                        'Votre demande précédente n\'a pas été acceptée. Vous pouvez en envoyer '
+                            'une nouvelle ou vous inscrire comme client.',
+                        'Your previous request was not approved. You can send a new one or '
+                            'sign up as a customer.'),
+                    style: BeText.caption.copyWith(fontSize: 14.5)),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           Text(tr('Je suis…', 'I am a…'), style: BeText.title),
           const SizedBox(height: 10),
           SegmentedButton<Role>(

@@ -684,17 +684,26 @@ class AppState extends ChangeNotifier {
 
   /// [chooseRole] est appelé pour un livreur ou vendeur confirmé ; `null` en retour
   /// annule la connexion. S'il reste des actions à envoyer, l'espace ne change pas :
-  /// le serveur les refuserait sous un autre rôle.
+  /// le serveur les refuserait sous un autre rôle. Un livreur qui a des livraisons en
+  /// cours doit confirmer ([confirmLeaveDeliveries]) avant de passer en client.
   Future<void> verifyOtp(String email, String code,
-      {Future<Role?> Function(List<Role> choices)? chooseRole}) async {
+      {Future<Role?> Function(List<Role> choices)? chooseRole,
+      Future<bool> Function(int count)? confirmLeaveDeliveries}) async {
     var s = await api.verifyOtp(email, code);
     if (chooseRole != null &&
         api.roleChoices.length > 1 &&
         store.readQueue(s.phone).isEmpty) {
-      final picked = await chooseRole(api.roleChoices);
+      var picked = await chooseRole(api.roleChoices);
       if (picked == null) {
         await api.signOut();
         return;
+      }
+      if (s.role == Role.driver &&
+          picked == Role.client &&
+          api.openDeliveries > 0 &&
+          confirmLeaveDeliveries != null &&
+          !await confirmLeaveDeliveries(api.openDeliveries)) {
+        picked = Role.driver;
       }
       if (picked != s.role) {
         try {

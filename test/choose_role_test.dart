@@ -66,6 +66,42 @@ void main() {
     expect(b.signedIn, isFalse);
   });
 
+  for (final (stay, expected) in [(false, Role.client), (true, Role.driver)]) {
+    test('livraisons en cours, reste livreur : $stay', () async {
+      final b = FakeBackend({
+        'my_workspace': {
+          ...workspace('livreur', field: 'livreur'),
+          'courses': [
+            {'ref': 'BE-1', 'status': 'affectee'},
+            {'ref': 'BE-2', 'status': 'en_route'},
+          ],
+        },
+        'choose_role': {'ok': true},
+      });
+      final state = await open(b);
+      int? warned;
+      await state.verifyOtp('m@exemple.com', '123456',
+          chooseRole: (_) async => Role.client,
+          confirmLeaveDeliveries: (n) async {
+            warned = n;
+            return !stay;
+          });
+      expect(warned, 2);
+      expect(b.calls.where((c) => c.$1 == 'choose_role').length, expected == Role.client ? 1 : 0);
+    });
+  }
+
+  test('demande refusée : le compte peut s\'inscrire à nouveau', () async {
+    final b = FakeBackend({
+      'my_workspace': null,
+      'my_role_request': {'role': 'livreur', 'status': 'rejected'},
+    });
+    final state = await open(b);
+    await expectLater(state.verifyOtp('n@exemple.com', '123456'), throwsA(isA<ProfileNeeded>()));
+    expect(state.api.requestRejected, isTrue);
+    expect(b.signedIn, isTrue);
+  });
+
   test('demande en attente : aucun accès', () async {
     final b = FakeBackend({
       'my_workspace': null,

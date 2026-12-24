@@ -80,7 +80,8 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() => _codeSent = true);
         toast(context, tr('Code envoyé par email à $email', 'Code sent by email to $email'));
       } else {
-        await app.verifyOtp(email, _code.text, chooseRole: _chooseRole);
+        await app.verifyOtp(email, _code.text,
+            chooseRole: _chooseRole, confirmLeaveDeliveries: _confirmLeaveDeliveries);
         // Choix annulé : le code est consommé, on repart de l'email.
         if (mounted && app.session == null) {
           setState(() {
@@ -105,6 +106,34 @@ class _LoginScreenState extends State<LoginScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Vrai pour passer en client malgré les livraisons en cours. Fermer la fenêtre
+  /// garde l'espace livreur.
+  Future<bool> _confirmLeaveDeliveries(int count) async {
+    if (!mounted) return false;
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Livraisons en cours', 'Open deliveries')),
+        content: Text(tr(
+            'Vous avez encore $count livraison(s) à terminer. Dans l\'espace client, '
+                'vous ne pourrez pas les mettre à jour.',
+            'You still have $count open delivery(ies). As a customer you will not be '
+                'able to update them.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(tr('Passer en client', 'Switch to customer')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(tr('Rester livreur', 'Stay as driver')),
+          ),
+        ],
+      ),
+    );
+    return leave ?? false;
   }
 
   /// Livreur ou vendeur confirmé : choisit l'espace à ouvrir.

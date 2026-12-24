@@ -37,6 +37,12 @@ class ApiClient {
   /// un vendeur confirmé par l'administrateur (le sien, ou client).
   List<Role> roleChoices = const [];
 
+  /// Livraisons encore attribuées au livreur à l'ouverture de sa session.
+  int openDeliveries = 0;
+
+  /// La dernière demande livreur / vendeur de ce nouveau compte a été refusée.
+  bool requestRejected = false;
+
   static String _serverRole(Role r) => switch (r) {
         Role.client => 'client',
         Role.driver => 'livreur',
@@ -82,13 +88,13 @@ class ApiClient {
     return _session();
   }
 
-  /// Vrai si ce compte attend la confirmation de l'administrateur.
-  Future<bool> _requestPending() async {
+  /// État de la dernière demande livreur / vendeur : `pending`, `rejected`… ou null.
+  Future<String?> _requestStatus() async {
     try {
       final r = await backend!.rpc('my_role_request');
-      return r is Map && r['status'] == 'pending';
+      return r is Map ? r['status'] as String? : null;
     } catch (_) {
-      return false; // base pas encore à jour : inscription normale
+      return null; // base pas encore à jour : inscription normale
     }
   }
 
@@ -115,6 +121,8 @@ class ApiClient {
   /// Vérifie le code. C'est le serveur qui décide du rôle du compte.
   Future<UserSession> verifyOtp(String email, String code) async {
     roleChoices = const [];
+    openDeliveries = 0;
+    requestRejected = false;
     if (_isReview(email)) {
       if (code != reviewCode) throw ApiException(tr('Code incorrect', 'Wrong code'));
       reviewing = true;
@@ -136,13 +144,15 @@ class ApiClient {
     try {
       return await _session();
     } on ProfileNeeded {
-      if (await _requestPending()) {
+      final status = await _requestStatus();
+      if (status == 'pending') {
         await signOut();
         throw ApiException(tr(
             'Votre demande attend la confirmation de blue energy.',
             'Your request is waiting for blue energy to confirm it.'));
       }
       // Nouveau compte : la connexion reste ouverte le temps de créer son profil.
+      requestRejected = status == 'rejected';
       rethrow;
     } catch (e) {
       // Compte refusé ou profil illisible : on ne garde pas de connexion à moitié ouverte.
@@ -182,6 +192,8 @@ class ApiClient {
     roleChoices = field == null || field == Role.client
         ? const []
         : [Role.client, field];
+    openDeliveries =
+        role == Role.driver ? (ws['courses'] as List?)?.length ?? 0 : 0;
     return UserSession(
       phone: phone.length == 12 && phone.startsWith('224') ? phone.substring(3) : phone,
       name: (profile?['full_name'] as String?) ?? role.label,
