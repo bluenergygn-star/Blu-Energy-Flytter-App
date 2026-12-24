@@ -766,6 +766,7 @@ class AppState extends ChangeNotifier {
     unawaited(refreshOrders());
     unawaited(refreshWorkspace());
     unawaited(flush());
+    unawaited(sendHeartbeat());
   }
 
   bool takeClientProfileNamePrompt() {
@@ -820,14 +821,28 @@ class AppState extends ChangeNotifier {
     // Capture the active account before clearing session state. Push cleanup is
     // best-effort and must not hold the visible logout transition.
     final pushCleanup = _unregisterPushToken();
+    // Envoyé tant que la connexion est ouverte : le dashboard voit le téléphone hors ligne.
+    final offline = _sendOffline();
     notifications = [];
     session = null;
     if (!api.isDemo) queue = []; // elle reste enregistrée au nom du compte
     await store.writeSession(null);
     if (api.reviewing) await _endReview();
     notifyListeners();
+    await offline;
     await api.signOut();
     await pushCleanup;
+  }
+
+  Future<void> _sendOffline() async {
+    if (api.isDemo || api.reviewing || !online) return;
+    try {
+      await api
+          .heartbeat(pending: pendingCount, online: false)
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // la déconnexion ne doit jamais rester bloquée
+    }
   }
 
   /// Fin de l'accès examinateur : aucune donnée d'essai ne reste pour le compte suivant.

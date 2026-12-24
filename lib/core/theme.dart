@@ -67,15 +67,22 @@ class Rd {
 /// Styles de texte nommés pour les écrans (police Jakarta).
 class BeText {
   static const display = TextStyle(
+      fontFamily: 'Jakarta', 
       fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -1, height: 1.1, color: BE.ink);
   static const h1 = TextStyle(
+      fontFamily: 'Jakarta', 
       fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -.6, height: 1.15, color: BE.ink);
   static const h2 = TextStyle(
+      fontFamily: 'Jakarta', 
       fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -.3, height: 1.2, color: BE.ink);
-  static const title = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.25, color: BE.text);
-  static const body = TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.4, color: BE.text);
-  static const caption = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.35, color: BE.muted);
-  static const label = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: BE.faint);
+  static const title = TextStyle(
+      fontFamily: 'Jakarta', fontSize: 16, fontWeight: FontWeight.w700, height: 1.25, color: BE.text);
+  static const body = TextStyle(
+      fontFamily: 'Jakarta', fontSize: 14, fontWeight: FontWeight.w500, height: 1.4, color: BE.text);
+  static const caption = TextStyle(
+      fontFamily: 'Jakarta', fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.35, color: BE.muted);
+  static const label = TextStyle(
+      fontFamily: 'Jakarta', fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8, color: BE.faint);
 }
 
 ThemeData buildTheme() {

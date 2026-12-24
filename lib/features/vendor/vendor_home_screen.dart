@@ -3,7 +3,6 @@ import '../../core/design.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
-import '../../common/notifications_screen.dart';
 import '../../common/ticket_screen.dart';
 import '../../data/ticket.dart';
 import '../../core/format.dart';
@@ -70,31 +69,29 @@ class VendorHomeScreen extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [
-                        Avatar(s.name,
+                      HeaderRow(
+                        avatar: Avatar(s.name,
                             size: 40,
                             bg: const Color(0xFFF5A524),
                             fg: Colors.white),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
+                        title: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(app.site.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                         color: Color(0xFFAEB6C2),
                                         fontSize: 12.5)),
                                 Text(s.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 16,
                                         fontWeight: FontWeight.w500)),
                               ]),
-                        ),
-                        const SyncBadge(onDark: true),
-                        const SizedBox(width: 8),
-                        const NotificationBell(dark: true),
-                      ]),
+                      ),
                       const SizedBox(height: 14),
                       Eyebrow(tr('Caisse du jour', 'Today\'s takings'),
                           color: const Color(0xFF9DB6E3)),
@@ -139,19 +136,24 @@ class VendorHomeScreen extends StatelessWidget {
                         onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
                                 builder: (_) => const HoursScreen())),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          StatusChip(openLabel(app.site),
-                              tone: app.site.open
-                                  ? ChipTone.green
-                                  : ChipTone.red),
-                          const SizedBox(width: 6),
-                          const Icon(Icons.edit_outlined,
-                              size: 15, color: Color(0xFFAEB6C2)),
-                          const SizedBox(width: 3),
-                          Text(tr('Horaires', 'Hours'),
-                              style: const TextStyle(
-                                  color: Color(0xFFAEB6C2), fontSize: 12.5)),
-                        ]),
+                        child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              StatusChip(openLabel(app.site),
+                                  tone: app.site.open
+                                      ? ChipTone.green
+                                      : ChipTone.red),
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.edit_outlined,
+                                    size: 15, color: Color(0xFFAEB6C2)),
+                                const SizedBox(width: 3),
+                                Text(tr('Horaires', 'Hours'),
+                                    style: const TextStyle(
+                                        color: Color(0xFFAEB6C2), fontSize: 12.5)),
+                              ]),
+                            ]),
                       ),
                       const SizedBox(height: 14),
                       FilledButton.icon(

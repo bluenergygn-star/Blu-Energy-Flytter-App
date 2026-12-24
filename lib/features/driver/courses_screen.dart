@@ -3,7 +3,6 @@ import '../../core/format.dart';
 import '../../core/i18n.dart';
 import 'package:flutter/material.dart';
 
-import '../../common/notifications_screen.dart';
 import '../../common/order_type_chip.dart';
 import '../../common/ticket_screen.dart';
 import '../../data/ticket.dart';
@@ -58,11 +57,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [
-                        Avatar(s.name, size: 40, bg: BE.blue, fg: Colors.white),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
+                      HeaderRow(
+                        avatar: Avatar(s.name, size: 40, bg: BE.blue, fg: Colors.white),
+                        title: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(tr('Bonjour', 'Hello'),
@@ -70,16 +67,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                         color: Color(0xFFAEB6C2),
                                         fontSize: 12.5)),
                                 Text(s.name.split(' ').first,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 16,
                                         fontWeight: FontWeight.w500)),
                               ]),
-                        ),
-                        const SyncBadge(onDark: true),
-                        const SizedBox(width: 8),
-                        const NotificationBell(dark: true),
-                      ]),
+                      ),
                       const SizedBox(height: 14),
                       Eyebrow(dayMonthYear(DateTime.now()),
                           color: const Color(0xFF9DB6E3)),
@@ -94,8 +89,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         const SizedBox(width: 8),
                         _stat(app.coursesTodo, tr('à faire', 'to do'),
                             highlight: true),
-                        const SizedBox(width: 8),
-                        _stat(100, tr('pesées', 'weighed'), suffix: ' %'),
                       ]),
                       const SizedBox(height: 14),
                       TextField(
@@ -157,8 +150,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
-  Widget _stat(int value, String label,
-          {bool highlight = false, String suffix = ''}) =>
+  Widget _stat(int value, String label, {bool highlight = false}) =>
       Expanded(
         child: Container(
           padding: const EdgeInsets.all(12),
@@ -168,12 +160,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             CountUp(value,
-                format: (v) => '$v$suffix',
+                format: (v) => '$v',
                 style: const TextStyle(
                     color: Colors.white,
                     fontSize: 22,
                     fontWeight: FontWeight.w800)),
             Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style:
                     const TextStyle(color: Color(0xFFC9D0DA), fontSize: 11.5)),
           ]),
@@ -222,9 +216,13 @@ class _CourseCard extends StatelessWidget {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(c.clientName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w500)),
               Text('${c.ref} · ${c.area}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: BE.muted, fontSize: 12.5)),
             ]),
           ),

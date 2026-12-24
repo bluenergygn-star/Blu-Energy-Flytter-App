@@ -430,9 +430,9 @@ class ApiClient {
   }
 
   /// État du téléphone (en ligne, envois en attente), affiché au dashboard.
-  Future<void> heartbeat({required int pending}) async {
+  Future<void> heartbeat({required int pending, bool online = true}) async {
     if (isDemo) return;
-    await backend!.rpc('device_heartbeat', {'p_online': true, 'p_pending': pending});
+    await backend!.rpc('device_heartbeat', {'p_online': online, 'p_pending': pending});
   }
 
   /// Points de vente avec leurs horaires et leur statut (RPC `public_sites`, sans connexion).

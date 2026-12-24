@@ -2,6 +2,8 @@ import 'animations.dart';
 import 'i18n.dart';
 import 'package:flutter/material.dart';
 
+import '../common/notifications_screen.dart';
+
 import '../state/app_state.dart';
 import 'format.dart';
 import 'theme.dart';
@@ -403,6 +405,33 @@ class _SlideToConfirmState extends State<SlideToConfirm> {
 }
 
 /// Indicateur de synchronisation (en ligne / hors ligne / en attente).
+class HeaderRow extends StatelessWidget {
+  const HeaderRow({super.key, required this.avatar, required this.title});
+  final Widget avatar;
+  final Widget title;
+
+  /// Sur un petit écran ou avec un grand texte, l'état de synchronisation passe à la ligne.
+  @override
+  Widget build(BuildContext context) {
+    final roomy = MediaQuery.sizeOf(context).width >= 360 &&
+        MediaQuery.textScalerOf(context).scale(10) <= 11.5;
+    final top = Row(children: [
+      avatar,
+      const SizedBox(width: 10),
+      Expanded(child: title),
+      if (roomy) const SyncBadge(onDark: true),
+      const SizedBox(width: 8),
+      const NotificationBell(dark: true),
+    ]);
+    if (roomy) return top;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      top,
+      const SizedBox(height: 8),
+      const FittedBox(fit: BoxFit.scaleDown, child: SyncBadge(onDark: true)),
+    ]);
+  }
+}
+
 class SyncBadge extends StatelessWidget {
   const SyncBadge({super.key, this.onDark = false});
   final bool onDark;
