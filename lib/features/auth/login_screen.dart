@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/api_client.dart';
+import '../../data/models.dart';
 import '../../state/app_state.dart';
 import 'sign_up_screen.dart';
 
@@ -19,6 +20,13 @@ class _DemoProfile {
   final String name;
   final String hint;
   final IconData icon;
+
+  /// Adresse qui ouvre cet espace en démonstration sur l'application reliée au serveur.
+  String get reviewEmail => switch (email.split('@').first) {
+        'mamadou' => 'driver@review.blue-energy.gn',
+        'saran' => 'seller@review.blue-energy.gn',
+        _ => 'client@review.blue-energy.gn',
+      };
 }
 
 List<_DemoProfile> get _demoProfiles => [
@@ -72,7 +80,14 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() => _codeSent = true);
         toast(context, tr('Code envoyé par email à $email', 'Code sent by email to $email'));
       } else {
-        await app.verifyOtp(email, _code.text);
+        await app.verifyOtp(email, _code.text, chooseRole: _chooseRole);
+        // Choix annulé : le code est consommé, on repart de l'email.
+        if (mounted && app.session == null) {
+          setState(() {
+            _codeSent = false;
+            _code.clear();
+          });
+        }
       }
     } on ProfileNeeded {
       if (!mounted) return;
@@ -85,6 +100,92 @@ class _LoginScreenState extends State<LoginScreen> {
           _code.clear();
         });
       }
+    } catch (e) {
+      if (mounted) toast(context, e.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Livreur ou vendeur confirmé : choisit l'espace à ouvrir.
+  Future<Role?> _chooseRole(List<Role> choices) async {
+    FocusScope.of(context).unfocus();
+    return showModalBottomSheet<Role>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BE.bg,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Se connecter en tant que', 'Sign in as'), style: BeText.h1),
+            const SizedBox(height: 16),
+            for (final r in choices) ...[
+              _ProfileTile(
+                profile: _DemoProfile(
+                    '',
+                    r.label,
+                    switch (r) {
+                      Role.client => tr('Commander et suivre ma livraison', 'Order and track my delivery'),
+                      Role.driver => tr('Mes courses et mes livraisons', 'My runs and deliveries'),
+                      Role.vendor => tr('Ventes, stock et caisse', 'Sales, stock and cash'),
+                    },
+                    '',
+                    switch (r) {
+                      Role.client => Icons.shopping_bag_outlined,
+                      Role.driver => Icons.local_shipping_outlined,
+                      Role.vendor => Icons.storefront_outlined,
+                    }),
+                selected: false,
+                onTap: () => Navigator.of(context).pop(r),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Démonstration depuis l'application reliée au serveur : on choisit un espace et on y
+  /// entre avec des données d'essai, sans email ni code. Les vrais comptes gardent le rôle
+  /// fixé par le serveur.
+  Future<void> _tryDemo() async {
+    final app = AppScope.read(context);
+    FocusScope.of(context).unfocus();
+    final picked = await showModalBottomSheet<_DemoProfile>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BE.bg,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Essayer la démo', 'Try the demo'), style: BeText.h1),
+            const SizedBox(height: 6),
+            Text(
+                tr('Choisissez un espace. Données d’essai uniquement, rien n’est envoyé.',
+                    'Choose a space. Sample data only, nothing is sent.'),
+                style: BeText.caption),
+            const SizedBox(height: 16),
+            for (final p in _demoProfiles) ...[
+              _ProfileTile(
+                profile: p,
+                selected: false,
+                onTap: () => Navigator.of(context).pop(p),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ]),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await app.verifyOtp(picked.reviewEmail, ApiClient.reviewCode);
     } catch (e) {
       if (mounted) toast(context, e.toString(), error: true);
     } finally {
@@ -212,6 +313,14 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: Text(tr('Changer d’adresse email', 'Change email address')),
                             ),
                           ),
+                        if (!app.api.isDemo && !_codeSent) ...[
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: _busy ? null : _tryDemo,
+                            icon: const Icon(Icons.play_circle_outline_rounded, size: 20),
+                            label: Text(tr('Essayer la démo', 'Try the demo')),
+                          ),
+                        ],
                         const SizedBox(height: 10),
                         const Center(child: LanguageSwitch()),
                         const SizedBox(height: 10),

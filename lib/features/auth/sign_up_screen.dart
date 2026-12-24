@@ -6,10 +6,12 @@ import '../../core/i18n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/api_client.dart';
+import '../../data/models.dart';
 import '../../state/app_state.dart';
 
-/// Premier passage d'un client, après le code email : nom et numéro de contact.
-/// Le numéro sert au livreur pour appeler, jamais à se connecter.
+/// Premier passage, après le code email : rôle, nom et numéro de contact.
+/// Un client entre tout de suite ; un livreur ou un vendeur envoie une demande que
+/// l'administrateur doit confirmer. Le numéro ne sert jamais à se connecter.
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
   @override
@@ -21,6 +23,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _phone = TextEditingController();
   bool _busy = false;
   bool _done = false;
+  Role _role = Role.client;
 
   /// Numéro déjà connu : seul le personnel peut rattacher le compte.
   bool _askSupport = false;
@@ -58,8 +61,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
       _askSupport = false;
     });
     try {
-      await _app.completeSignUp(name, digits);
-      _done = true;
+      if (_role == Role.client) {
+        await _app.completeSignUp(name, digits);
+        _done = true;
+      } else {
+        await _app.requestStaffRole(name, digits, _role);
+        _done = true;
+        if (mounted) await _requestSent();
+      }
       if (mounted) Navigator.of(context).pop();
     } on SignUpRefused catch (e) {
       if (!mounted) return;
@@ -76,11 +85,39 @@ class _SignUpScreenState extends State<SignUpScreen> {
     }
   }
 
+  Future<void> _requestSent() => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(tr('Demande envoyée', 'Request sent')),
+          content: Text(tr(
+              'blue energy doit confirmer votre compte. Reconnectez-vous ensuite avec la même adresse email.',
+              'blue energy has to confirm your account. Then sign in again with the same email address.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK')),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(tr('Créer mon compte', 'Create my account'))),
         body: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
-          Text(tr('Encore deux informations pour vos livraisons.', 'Two more details for your deliveries.'),
+          Text(tr('Je suis…', 'I am a…'), style: BeText.title),
+          const SizedBox(height: 10),
+          SegmentedButton<Role>(
+            showSelectedIcon: false,
+            segments: [
+              for (final r in Role.values) ButtonSegment(value: r, label: Text(r.label)),
+            ],
+            selected: {_role},
+            onSelectionChanged: _busy ? null : (s) => setState(() => _role = s.first),
+          ),
+          const SizedBox(height: 12),
+          Text(
+              _role == Role.client
+                  ? tr('Encore deux informations pour vos livraisons.', 'Two more details for your deliveries.')
+                  : tr('blue energy confirmera votre compte avant le premier accès.',
+                      'blue energy will confirm your account before you get access.'),
               style: BeText.caption.copyWith(fontSize: 14.5)),
           const SizedBox(height: 22),
           TextField(
@@ -100,7 +137,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
             decoration: InputDecoration(
               labelText: tr('Téléphone', 'Phone'),
               hintText: '6XX XX XX XX',
-              helperText: tr('Pour que le livreur puisse vous appeler', 'So the driver can call you'),
+              helperText: _role == Role.client
+                  ? tr('Pour que le livreur puisse vous appeler', 'So the driver can call you')
+                  : null,
             ),
           ),
           const SizedBox(height: 22),
@@ -111,7 +150,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                : Text(tr('Continuer', 'Continue')),
+                : Text(_role == Role.client
+                    ? tr('Continuer', 'Continue')
+                    : tr('Envoyer la demande', 'Send request')),
           ),
           if (privacyUrl.isNotEmpty)
             TextButton(

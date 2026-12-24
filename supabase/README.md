@@ -26,6 +26,7 @@ Dans Supabase → **SQL Editor**, exécuter dans l'ordre (copier-coller le conte
 12. `migrations/20261214000003_chat.sql` : discussion client ↔ service client / livreur (`chat_messages`, `chat_send`)
 13. `migrations/20261215000001_app_gaps.sql` : point GPS des commandes (`set_order_location`, `driver_order_locations`), prix du matériel (`catalog_prices`), espace privé `complaint-photos` pour les photos de signalement (`complaints.photo_url` = chemin du fichier)
 14. `migrations/20261215000002_sites_list.sql` : `public_sites` renvoie aussi le nom, le type, l'adresse et la position des points de vente
+15. `migrations/20261224000001_choose_role.sql` : le livreur ou vendeur choisit son rôle à l'inscription, confirmé par l'administrateur (`v_role_requests`, `approve_role_request(id, code_point_de_vente)`, `reject_role_request(id)`) ; confirmé, il choisit son espace à la connexion
 15. `seed.sql` : données de démonstration (facultatif ; les heures sont recalées sur l'heure d'exécution)
 
 Avec la CLI Supabase, ces commandes font la même chose :

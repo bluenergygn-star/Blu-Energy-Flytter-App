@@ -152,6 +152,8 @@ class AppState extends ChangeNotifier {
   // ------------------------------------------------------------------
   Future<void> init() async {
     session = store.readSession();
+    // Compte examinateur resté ouvert : la démonstration reprend (à faire avant toute donnée).
+    if (session?.token == 'review' && api.backend != null) api.reviewing = true;
     if (!api.isDemo && session != null) {
       if (session!.token == 'demo') {
         // Passage de la démonstration au vrai serveur : les données d'essai sont effacées.
@@ -680,8 +682,35 @@ class AppState extends ChangeNotifier {
 
   Future<void> requestOtp(String email) => api.requestOtp(email);
 
-  Future<void> verifyOtp(String email, String code) async =>
-      _openSession(await api.verifyOtp(email, code));
+  /// [chooseRole] est appelé pour un livreur ou vendeur confirmé ; `null` en retour
+  /// annule la connexion. S'il reste des actions à envoyer, l'espace ne change pas :
+  /// le serveur les refuserait sous un autre rôle.
+  Future<void> verifyOtp(String email, String code,
+      {Future<Role?> Function(List<Role> choices)? chooseRole}) async {
+    var s = await api.verifyOtp(email, code);
+    if (chooseRole != null &&
+        api.roleChoices.length > 1 &&
+        store.readQueue(s.phone).isEmpty) {
+      final picked = await chooseRole(api.roleChoices);
+      if (picked == null) {
+        await api.signOut();
+        return;
+      }
+      if (picked != s.role) {
+        try {
+          s = await api.chooseRole(picked);
+        } catch (_) {
+          await api.signOut();
+          rethrow;
+        }
+      }
+    }
+    await _openSession(s);
+  }
+
+  /// Demande de rôle livreur / vendeur, à confirmer par l'administrateur.
+  Future<void> requestStaffRole(String fullName, String phone, Role role) =>
+      api.requestStaffRole(fullName, phone, role);
 
   /// Nouveau client : crée son profil puis ouvre son espace.
   Future<void> completeSignUp(String fullName, String phone) async =>
@@ -691,7 +720,11 @@ class AppState extends ChangeNotifier {
   Future<void> abandonSignUp() => api.signOut();
 
   Future<void> _openSession(UserSession s) async {
-    if (!api.isDemo && store.dataOwner != s.phone) {
+    if (api.reviewing) {
+      // Les données d'essai remplacent tout ce qui venait du serveur.
+      await store.clearAccountData();
+      _resetData();
+    } else if (!api.isDemo && store.dataOwner != s.phone) {
       // Un autre compte sur ce téléphone : rien de l'ancien ne doit apparaître.
       await store.clearAccountData();
       _resetData();
@@ -782,9 +815,18 @@ class AppState extends ChangeNotifier {
     session = null;
     if (!api.isDemo) queue = []; // elle reste enregistrée au nom du compte
     await store.writeSession(null);
+    if (api.reviewing) await _endReview();
     notifyListeners();
     await api.signOut();
     await pushCleanup;
+  }
+
+  /// Fin de l'accès examinateur : aucune donnée d'essai ne reste pour le compte suivant.
+  Future<void> _endReview() async {
+    api.reviewing = false;
+    await store.clearAccountData();
+    _resetData();
+    unawaited(refreshSites());
   }
 
   void _resetData() {
@@ -802,6 +844,7 @@ class AppState extends ChangeNotifier {
 
   /// Remet les données de démonstration à zéro.
   Future<void> resetDemo() async {
+    api.reviewing = false;
     await store.clearAll();
     session = null;
     notifications = [];

@@ -16,17 +16,91 @@ class ApiClient {
 
   final Backend? backend;
 
-  bool get isDemo => backend == null;
+  bool get isDemo => backend == null || reviewing;
+
+  /// Accès des examinateurs de Google Play, qui ne peuvent pas recevoir le code par email :
+  /// ces adresses ouvrent la démonstration, sans jamais toucher au serveur.
+  static const reviewCode = '270914';
+  static const _reviewAccounts = {
+    'client@review.blue-energy.gn': 'aissatou@demo.blue-energy.gn',
+    'driver@review.blue-energy.gn': 'mamadou@demo.blue-energy.gn',
+    'seller@review.blue-energy.gn': 'saran@demo.blue-energy.gn',
+  };
+
+  /// Vrai tant qu'un compte examinateur est ouvert.
+  bool reviewing = false;
+
+  bool _isReview(String email) =>
+      backend != null && _reviewAccounts.containsKey(email.trim().toLowerCase());
+
+  /// Espaces que le compte connecté peut ouvrir. Plus d'un seulement pour un livreur ou
+  /// un vendeur confirmé par l'administrateur (le sien, ou client).
+  List<Role> roleChoices = const [];
+
+  static String _serverRole(Role r) => switch (r) {
+        Role.client => 'client',
+        Role.driver => 'livreur',
+        Role.vendor => 'vendeur',
+      };
+
+  /// Demande « je suis livreur / vendeur » : aucun accès avant confirmation par
+  /// l'administrateur, la connexion ouverte par le code est donc refermée.
+  Future<void> requestStaffRole(String fullName, String phone, Role role) async {
+    final Object? r;
+    try {
+      r = await backend!.rpc('request_staff_role', {
+        'p_full_name': fullName,
+        'p_phone': phone,
+        'p_role': _serverRole(role),
+      });
+    } on BackendRefusal catch (e) {
+      throw ApiException(e.message);
+    } catch (_) {
+      throw ApiException(tr('Serveur indisponible', 'Server unavailable'));
+    }
+    if (r is! Map || r['ok'] != true) {
+      throw SignUpRefused(
+          r is Map ? r['code'] as String? : null,
+          (r is Map ? r['message'] as String? : null) ??
+              tr('Inscription impossible', 'Could not sign up'));
+    }
+    await signOut();
+  }
+
+  /// Change l'espace du compte (RPC `choose_role`, qui revérifie le droit).
+  Future<UserSession> chooseRole(Role role) async {
+    final Object? r;
+    try {
+      r = await backend!.rpc('choose_role', {'p_role': _serverRole(role)});
+    } catch (_) {
+      throw ApiException(tr('Serveur indisponible', 'Server unavailable'));
+    }
+    if (r is! Map || r['ok'] != true) {
+      throw ApiException((r is Map ? r['message'] as String? : null) ??
+          tr('Serveur indisponible', 'Server unavailable'));
+    }
+    return _session();
+  }
+
+  /// Vrai si ce compte attend la confirmation de l'administrateur.
+  Future<bool> _requestPending() async {
+    try {
+      final r = await backend!.rpc('my_role_request');
+      return r is Map && r['status'] == 'pending';
+    } catch (_) {
+      return false; // base pas encore à jour : inscription normale
+    }
+  }
 
   /// Longueur du code email : Supabase envoie 6 chiffres.
-  int get codeLength => isDemo ? 4 : 6;
+  int get codeLength => backend == null ? 4 : 6;
 
   /// Une connexion enregistrée sur le téléphone est-elle encore valable ?
   bool get signedIn => backend?.signedIn ?? true;
 
   /// Envoie le code email de connexion.
   Future<void> requestOtp(String email) async {
-    if (isDemo) {
+    if (isDemo || _isReview(email)) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
     }
@@ -40,6 +114,14 @@ class ApiClient {
 
   /// Vérifie le code. C'est le serveur qui décide du rôle du compte.
   Future<UserSession> verifyOtp(String email, String code) async {
+    roleChoices = const [];
+    if (_isReview(email)) {
+      if (code != reviewCode) throw ApiException(tr('Code incorrect', 'Wrong code'));
+      reviewing = true;
+      final a = _demoAccount(_reviewAccounts[email.trim().toLowerCase()]!);
+      return UserSession(
+          phone: a.phone, name: a.name, role: a.role, token: 'review', siteId: a.siteId);
+    }
     if (isDemo) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
       if (code.length != codeLength)
@@ -54,7 +136,13 @@ class ApiClient {
     try {
       return await _session();
     } on ProfileNeeded {
-      // Nouveau client : la connexion reste ouverte le temps de créer son profil.
+      if (await _requestPending()) {
+        await signOut();
+        throw ApiException(tr(
+            'Votre demande attend la confirmation de blue energy.',
+            'Your request is waiting for blue energy to confirm it.'));
+      }
+      // Nouveau compte : la connexion reste ouverte le temps de créer son profil.
       rethrow;
     } catch (e) {
       // Compte refusé ou profil illisible : on ne garde pas de connexion à moitié ouverte.
@@ -90,6 +178,10 @@ class ApiClient {
           'Ce compte doit avoir un numéro de téléphone dans son profil. Contactez blue energy.',
           'This account needs a phone number in its profile. Contact blue energy.'));
     }
+    final field = roleFromServer(profile?['field_role']);
+    roleChoices = field == null || field == Role.client
+        ? const []
+        : [Role.client, field];
     return UserSession(
       phone: phone.length == 12 && phone.startsWith('224') ? phone.substring(3) : phone,
       name: (profile?['full_name'] as String?) ?? role.label,
