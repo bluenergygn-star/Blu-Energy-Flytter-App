@@ -129,7 +129,7 @@ class _Tracking extends StatelessWidget {
     final app = AppScope.read(context);
     final code = await ScannerScreen.open(context,
         title: confirm ? tr('Confirmer la livraison', 'Confirm delivery') : tr('Vérifier ma bouteille', 'Check my bottle'),
-        hint: tr('Scannez le QR de la collerette de la bouteille reçue (ou le code-barres de votre ticket)', 'Scan the QR code on the collar of the bottle you received (or the barcode on your receipt)'),
+        hint: tr('Scannez le QR de la collerette de la bouteille reçue (ou le QR de votre ticket)', 'Scan the QR code on the collar of the bottle you received (or the QR code on your receipt)'),
         validator: (c) => formatFromCode(c) == null ? tr('Ce QR n\'est pas une collerette blue energy.', 'This QR code is not a blue energy collar.') : null);
     if (code == null || !context.mounted) return;
     final check = app.checkOrderBottle(order, code);

@@ -31,15 +31,15 @@ class TicketData {
   /// TICKET DE VENTE, TICKET DE LIVRAISON, BON DE COMMANDE
   final String title;
 
-  /// Numéro lisible, aussi encodé dans le code-barres.
+  /// Numéro lisible, encodé dans le QR en l’absence de bouteille.
   final String number;
   final DateTime at;
 
-  /// Code QR de la collerette de la bouteille (BLU-12K-004587), imprimé en code-barres :
+  /// Code QR de la collerette de la bouteille (BLU-12K-004587), imprimé sur le ticket :
   /// le client le scanne pour vérifier que c'est la bouteille préparée pour lui.
   final String? code;
 
-  /// Ce que représente le code-barres : la bouteille s'il y en a une, sinon le numéro du ticket.
+  /// Ce que représente le code QR : la bouteille s'il y en a une, sinon le numéro du ticket.
   String get barcodeData => code ?? number;
 
   /// Paires libellé / valeur sous le nom de la société (Adresse, Date, Vendeur…).

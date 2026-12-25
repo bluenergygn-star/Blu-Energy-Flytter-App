@@ -162,6 +162,65 @@ IconData equipmentIcon(String key) => switch (key) {
 class _EquipmentTab extends StatelessWidget {
   const _EquipmentTab();
 
+  Future<void> _requestEquipment(BuildContext context) async {
+    final app = AppScope.read(context);
+    final form = GlobalKey<FormState>();
+    String? selected;
+    var custom = '';
+    var qty = 1;
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, update) => AlertDialog(
+        scrollable: true,
+        title: Text(tr('Demander du matériel', 'Request equipment')),
+        content: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            decoration: InputDecoration(labelText: tr('Article', 'Item')),
+            items: [
+              for (final name in app.equipment.map((e) => e.name).toSet())
+                DropdownMenuItem(value: name, child: Text(trv(name))),
+              DropdownMenuItem(value: '', child: Text(tr('Autre', 'Other'))),
+            ],
+            onChanged: (value) => update(() => selected = value),
+            validator: (v) => v == null ? tr('Choisissez un article', 'Choose an item') : null,
+          ),
+          if (selected == '')
+            TextFormField(
+              decoration: InputDecoration(labelText: tr('Nom du matériel', 'Item name')),
+              maxLength: 100,
+              onChanged: (v) => custom = v.trim(),
+              validator: (_) => custom.isEmpty ? tr('Nom requis', 'Name required') : null,
+            ),
+          TextFormField(
+            key: const ValueKey('equipmentQuantity'),
+            initialValue: '1',
+            decoration: InputDecoration(labelText: tr('Quantité', 'Quantity')),
+            keyboardType: TextInputType.number,
+            onChanged: (v) => qty = int.tryParse(v.trim(), radix: 10) ?? 0,
+            validator: (_) => qty < 1 ? tr('Quantité invalide', 'Invalid quantity') : null,
+          ),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Annuler', 'Cancel'))),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: Text(tr('Envoyer la demande', 'Send request')),
+          ),
+        ],
+      )),
+    );
+    if (send != true) return;
+    await app.requestEquipment(selected == '' ? custom : selected!, qty);
+    if (context.mounted) {
+      toast(context, app.online
+          ? tr('Demande de matériel enregistrée', 'Equipment request recorded')
+          : tr('Demande gardée, envoyée au retour du réseau', 'Request saved, sent when the network returns'));
+    }
+  }
+
   Future<void> _report(BuildContext context, Equipment e) async {
     final app = AppScope.read(context);
     final ctrl = TextEditingController();
@@ -253,6 +312,12 @@ class _EquipmentTab extends StatelessWidget {
       Text(tr('Accessoires à vendre', 'Accessories for sale'), style: const TextStyle(color: BE.muted)),
       const SizedBox(height: 6),
       group(acc),
+      const SizedBox(height: 16),
+      FilledButton.icon(
+        onPressed: () => _requestEquipment(context),
+        icon: const Icon(Icons.add_shopping_cart),
+        label: Text(tr('Demander du matériel', 'Request equipment')),
+      ),
       const SizedBox(height: 16),
       OutlinedButton.icon(
         onPressed: () async {

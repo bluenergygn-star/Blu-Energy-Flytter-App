@@ -16,6 +16,8 @@ import 'package:blue_energy/features/vendor/sale_screens.dart';
 import 'package:blue_energy/features/vendor/vendor_shell.dart';
 import 'package:blue_energy/state/app_state.dart';
 
+import 'package:blue_energy/features/vendor/stock_screen.dart';
+
 import 'fake_backend.dart';
 
 /// Vendeur connecté, avec les commandes et ventes de démonstration.
@@ -66,6 +68,37 @@ Finder nav(IconData icon) => find.descendant(of: find.byType(ScanNavBar), matchi
 Widget host(AppState s, Widget home) => AppScope(state: s, child: MaterialApp(home: home));
 
 void main() {
+  testWidgets('equipment request queues offline without reporting a fault', (t) async {
+    final s = await vendor();
+    s.simulateOffline = true;
+    final item = s.equipment.first;
+    final before = (item.ok, item.quantity);
+    await t.pumpWidget(host(s, const StockScreen()));
+    await t.tap(find.text('Matériel'));
+    await t.pumpAndSettle();
+    final request = find.text('Demander du matériel');
+    await t.drag(find.byType(ListView).last, const Offset(0, -400));
+    await t.pumpAndSettle();
+    await t.ensureVisible(request);
+    await t.tap(request);
+    await t.pumpAndSettle();
+    await t.tap(find.byType(DropdownButtonFormField<String>));
+    await t.pumpAndSettle();
+    await t.tap(find.text(item.name).last);
+    await t.pumpAndSettle();
+    final qty = find.byKey(const ValueKey('equipmentQuantity'));
+    await t.enterText(qty, '0');
+    await t.tap(find.text('Envoyer la demande'));
+    await t.pumpAndSettle();
+    expect(s.queue, isEmpty);
+    await t.enterText(qty, '3');
+    await t.tap(find.text('Envoyer la demande'));
+    await t.pumpAndSettle();
+    expect(s.queue.single.payload['note'], '3 × ${item.name}');
+    expect(s.queue.single.payload['equipment'], 'Demande de matériel');
+    expect((item.ok, item.quantity), before);
+  });
+
   group('commandes du site', () {
     test('états : en cours, livrée, annulée', () {
       expect(order('A', '1').open, isTrue);

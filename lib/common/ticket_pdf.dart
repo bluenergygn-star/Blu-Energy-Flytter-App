@@ -121,12 +121,14 @@ Future<Uint8List> buildTicketPdf(TicketData t) async {
                 style: pw.TextStyle(font: mono, fontSize: 6.5, letterSpacing: 1.2, color: grey))),
         pw.SizedBox(height: 3),
       ],
-      pw.Center(
+      pw.Container(
+        alignment: pw.Alignment.center,
+        padding: const pw.EdgeInsets.symmetric(vertical: 16),
         child: pw.BarcodeWidget(
-          barcode: pw.Barcode.code128(),
-          data: pdfSafe(t.barcodeData),
-          width: 170,
-          height: 40,
+          barcode: pw.Barcode.qrCode(),
+          data: t.barcodeData,
+          width: 84,
+          height: 84,
           drawText: false,
         ),
       ),

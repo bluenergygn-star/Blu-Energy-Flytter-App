@@ -123,8 +123,8 @@ void main() {
     });
   });
 
-  group('code-barres', () {
-    test('le code-barres représente la collerette de la bouteille, sinon le numéro du ticket', () {
+  group('code QR', () {
+    test('le code QR représente la collerette de la bouteille, sinon le numéro du ticket', () {
       final withBottle = TicketData.fromSale(sale(), siteName: 'X');
       expect(withBottle.code, 'BLU-12K-004587');
       expect(withBottle.barcodeData, 'BLU-12K-004587');
@@ -145,7 +145,7 @@ void main() {
       expect(pdfSafe('→'), '?');
     });
 
-    test('le PDF est généré, avec accents et code-barres', () async {
+    test('le PDF est généré, avec accents et code QR', () async {
       final t = TicketData.fromSale(sale(type: SaleType.firstBottle), siteName: 'Relais Taouyah', vendorName: 'Saran Keïta');
       final bytes = await buildTicketPdf(t);
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
@@ -154,7 +154,7 @@ void main() {
   });
 
   group('écran', () {
-    testWidgets('ticket virtuel : titre, lignes, total, code-barres, boutons', (t) async {
+    testWidgets('ticket virtuel : titre, lignes, total, code QR, boutons', (t) async {
       await t.binding.setSurfaceSize(const Size(360, 640));
       addTearDown(() => t.binding.setSurfaceSize(null));
       final data = TicketData.fromSale(sale(type: SaleType.firstBottle), siteName: 'Relais Taouyah', vendorName: 'Saran Keïta');
@@ -165,7 +165,7 @@ void main() {
       expect(find.text('BLUE ENERGY'), findsOneWidget);
       expect(find.text('Consigne bouteille'), findsOneWidget);
       expect(find.text(gnf(393500, withUnit: true)), findsOneWidget);
-      // le code-barres représente la collerette de la bouteille, le numéro du ticket reste lisible
+      // le code QR représente la collerette de la bouteille, le numéro du ticket reste lisible
       expect(data.barcodeData, 'BLU-12K-004587');
       expect(find.text('BLU-12K-004587'), findsWidgets);
       expect(find.text('QR DE LA BOUTEILLE'), findsOneWidget);

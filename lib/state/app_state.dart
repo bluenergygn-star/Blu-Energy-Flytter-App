@@ -2001,6 +2001,21 @@ class AppState extends ChangeNotifier {
         {'request': true, 'site': siteId, 'format': f.name, 'qty': qty});
   }
 
+  Future<void> requestEquipment(String item, int qty) async {
+    if (item.trim().isEmpty || qty < 1) throw ArgumentError();
+    // The equipment inbox also handles faults. Only a matching equipment
+    // code marks an asset faulty, so send a request label instead.
+    await _enqueue('restock', {
+      'equipment': 'Demande de matériel',
+      'site': siteId,
+      'note': '$qty × ${item.trim()}',
+      'qty': qty,
+    });
+    notify(NotifKind.restockRequested,
+        tr('Demande de matériel', 'Equipment request'),
+        '$qty × ${trv(item.trim())}', silent: true);
+  }
+
   Future<void> reportEquipment(Equipment e, String note) async {
     e.ok = false;
     await store.writeEquipment(equipment);

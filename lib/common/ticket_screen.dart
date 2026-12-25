@@ -215,7 +215,8 @@ class TicketPaper extends StatelessWidget {
                 style: _mono.copyWith(fontSize: 10, letterSpacing: 1.6, color: BE.muted)),
             const SizedBox(height: 6),
           ],
-          SizedBox(height: 64, child: _BarcodeView(data.barcodeData)),
+          Center(child: Container(color: Colors.white, padding: const EdgeInsets.all(24),
+              child: SizedBox.square(dimension: 126, child: _BarcodeView(data.barcodeData)))),
           const SizedBox(height: 6),
           Text(data.barcodeData,
               textAlign: TextAlign.center, style: _mono.copyWith(fontSize: 12, letterSpacing: 2.4)),
@@ -237,7 +238,7 @@ class _Rule extends StatelessWidget {
       const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Divider(height: 1, thickness: 1, color: BE.text));
 }
 
-/// Code-barres Code 128 : la collerette de la bouteille, sinon le numéro du ticket.
+/// Code QR : la collerette de la bouteille, sinon le numéro du ticket.
 class _BarcodeView extends StatelessWidget {
   const _BarcodeView(this.data);
   final String data;
@@ -253,15 +254,15 @@ class _BarcodePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     try {
-      final bars = Barcode.code128().make(data, width: size.width, height: size.height, drawText: false);
-      final paint = Paint()..color = const Color(0xFF111111);
+      final bars = Barcode.qrCode().make(data, width: size.width, height: size.height, drawText: false);
+      final paint = Paint()..isAntiAlias = false..color = const Color(0xFF111111);
       for (final e in bars) {
         if (e is BarcodeBar && e.black) {
           canvas.drawRect(Rect.fromLTWH(e.left, e.top, e.width, e.height), paint);
         }
       }
     } catch (e) {
-      debugPrint('Code-barres non dessiné : $e');
+      debugPrint('QR non dessiné : $e');
     }
   }
 
